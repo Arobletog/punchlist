@@ -2,22 +2,19 @@
 bin/
 obj/
 *.user
-*.suo
 .vs/
 TestResults/
-coverage*/
 
-# Node / Angular (app/ also has its own .gitignore)
+# Node / Angular
 node_modules/
 dist/
 .angular/
+coverage/
+out-tsc/
 
 # Editors and OS
 .idea/
-.vscode/*
-!.vscode/extensions.json
-!.vscode/launch.json
-!.vscode/tasks.json
+.vscode/
 .DS_Store
 Thumbs.db
 
