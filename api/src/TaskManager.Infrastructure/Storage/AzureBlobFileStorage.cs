@@ -3,6 +3,7 @@ using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using TaskManager.Application.Abstractions;
+using TaskManager.Infrastructure.Storage.Interfaces;
 
 namespace TaskManager.Infrastructure.Storage;
 

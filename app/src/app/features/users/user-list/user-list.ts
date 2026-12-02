@@ -51,7 +51,9 @@ export class UserList {
       .users()
       .filter(
         (user) =>
-          term === '' || user.fullName.toLowerCase().includes(term) || user.email.toLowerCase().includes(term),
+          term === '' ||
+          user.fullName.toLowerCase().includes(term) ||
+          user.email.toLowerCase().includes(term),
       );
   });
 

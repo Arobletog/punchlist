@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManager.Api.Common;
-using TaskManager.Application.Activity;
+using TaskManager.Application.Common;
+using TaskManager.Application.Features.Activity.Interfaces;
+using TaskManager.Application.Features.Activity.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Controllers;
@@ -24,9 +26,7 @@ public sealed class ActivityLogController(IActivityLogService activityLog) : Api
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = ActivityLogQuery.DefaultPageSize)
     {
-        var result = await activityLog.ListAsync(
-            new ActivityLogQuery(page, pageSize, action, entityType), cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await activityLog.ListAsync(
+            new ActivityLogQuery(page, pageSize, action, entityType), cancellationToken));
     }
 }

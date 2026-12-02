@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using TaskManager.Application.Abstractions;
-using TaskManager.Application.Activity;
+using TaskManager.Application.Features.Activity;
 using TaskManager.Domain.Entities;
 using TaskManager.Domain.Enums;
 
@@ -18,7 +18,7 @@ public sealed class ActivityRecorder(ActivityLogTracking options)
         ChangeTracker changeTracker,
         DateTime now,
         ICurrentUser currentUser,
-        ClientInfo clientInfo)
+        IRequestContext requestContext)
     {
         var entries = new List<ActivityLogEntry>();
         ActivityClient? client = null;
@@ -47,7 +47,7 @@ public sealed class ActivityRecorder(ActivityLogTracking options)
                 currentUser.UserIdOrNull,
                 currentUser.Email,
                 now,
-                client ??= ActivityClients.Describe(clientInfo)));
+                client ??= ActivityClients.Describe(requestContext.Client)));
         }
 
         return entries;

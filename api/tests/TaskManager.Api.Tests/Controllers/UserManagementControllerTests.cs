@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using Shouldly;
 using TaskManager.Api.Controllers;
-using TaskManager.Application.Common;
-using TaskManager.Application.Users;
+using TaskManager.Application.Features.Users.Interfaces;
+using TaskManager.Application.Features.Users.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Tests.Controllers;
@@ -34,7 +34,7 @@ public class UserManagementControllerTests
     public async Task List_ReturnsOkWithUsers()
     {
         _service.ListAsync(Arg.Any<CancellationToken>())
-            .Returns(Result<IReadOnlyList<UserDto>>.Success([User]));
+            .Returns([User]);
 
         var result = await _sut.List(TestContext.Current.CancellationToken);
 
@@ -43,26 +43,13 @@ public class UserManagementControllerTests
     }
 
     [Fact]
-    public async Task List_WhenTheUseCaseRefuses_ReturnsForbiddenProblem()
+    public async Task Get_ReturnsOkWithTheUser()
     {
-        _service.ListAsync(Arg.Any<CancellationToken>())
-            .Returns(Result<IReadOnlyList<UserDto>>.Failure(UserErrors.AdminRequired));
-
-        var result = await _sut.List(TestContext.Current.CancellationToken);
-
-        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
-    }
-
-    [Fact]
-    public async Task Get_ReturnsOk_OrNotFoundProblem()
-    {
-        var missing = Guid.NewGuid();
         _service.GetAsync(User.Id, Arg.Any<CancellationToken>()).Returns(User);
-        _service.GetAsync(missing, Arg.Any<CancellationToken>()).Returns(UserErrors.NotFound);
 
-        (await _sut.Get(User.Id, TestContext.Current.CancellationToken)).ShouldBeOfType<OkObjectResult>().Value.ShouldBe(User);
-        (await _sut.Get(missing, TestContext.Current.CancellationToken))
-            .ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status404NotFound);
+        var result = await _sut.Get(User.Id, TestContext.Current.CancellationToken);
+
+        result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(User);
     }
 
     [Fact]
@@ -80,17 +67,6 @@ public class UserManagementControllerTests
     }
 
     [Fact]
-    public async Task Create_WhenEmailIsTaken_ReturnsConflictProblem()
-    {
-        var request = new CreateUserRequest("john@example.com", "John Roe", "Secret123", UserRole.User);
-        _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(UserErrors.EmailTaken);
-
-        var result = await _sut.Create(request, TestContext.Current.CancellationToken);
-
-        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status409Conflict);
-    }
-
-    [Fact]
     public async Task Update_ReturnsOkWithTheUpdatedUser()
     {
         var request = new UpdateUserRequest("john@example.com", "John Smith", UserRole.Admin, null);
@@ -103,36 +79,11 @@ public class UserManagementControllerTests
     }
 
     [Fact]
-    public async Task Update_WhenChangingYourOwnRole_ReturnsConflictProblem()
-    {
-        var request = new UpdateUserRequest("john@example.com", "John Roe", UserRole.User, null);
-        _service.UpdateAsync(User.Id, request, Arg.Any<CancellationToken>()).Returns(UserErrors.CannotChangeOwnRole);
-
-        var result = await _sut.Update(User.Id, request, TestContext.Current.CancellationToken);
-
-        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status409Conflict);
-    }
-
-    [Fact]
     public async Task Delete_ReturnsNoContent()
     {
-        _service.DeleteAsync(User.Id, Arg.Any<CancellationToken>()).Returns(Result.Success());
-
         var result = await _sut.Delete(User.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
-    }
-
-    [Fact]
-    public async Task Delete_WhenDeletingYourself_ReturnsConflictProblem()
-    {
-        _service.DeleteAsync(User.Id, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure(UserErrors.CannotDeleteSelf));
-
-        var result = await _sut.Delete(User.Id, TestContext.Current.CancellationToken);
-
-        var problem = result.ShouldBeOfType<ObjectResult>();
-        problem.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
-        problem.Value.ShouldBeOfType<ProblemDetails>().Title.ShouldBe("You cannot delete your own account.");
+        await _service.Received(1).DeleteAsync(User.Id, Arg.Any<CancellationToken>());
     }
 }

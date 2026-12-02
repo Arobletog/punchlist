@@ -5,13 +5,13 @@ import { ToastService } from '../../core/notifications/toast-service';
   selector: 'app-toast-container',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite" aria-atomic="true">
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite">
       @for (toast of toasts.toasts(); track toast.id) {
         <div
           class="toast show align-items-center border-0 text-white"
           [class.bg-success]="toast.kind === 'success'"
           [class.bg-danger]="toast.kind === 'error'"
-          role="status"
+          [attr.role]="toast.kind === 'error' ? 'alert' : 'status'"
         >
           <div class="d-flex">
             <div class="toast-body">

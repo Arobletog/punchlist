@@ -14,8 +14,18 @@ describe('ActivityLog', () => {
 
   beforeEach(() => vi.resetAllMocks());
 
-  function page(items: ActivityRecord[], overrides: Partial<PagedResult<ActivityRecord>> = {}): PagedResult<ActivityRecord> {
-    return { items, page: 1, pageSize: 20, totalCount: items.length, totalPages: items.length ? 1 : 0, ...overrides };
+  function page(
+    items: ActivityRecord[],
+    overrides: Partial<PagedResult<ActivityRecord>> = {},
+  ): PagedResult<ActivityRecord> {
+    return {
+      items,
+      page: 1,
+      pageSize: 20,
+      totalCount: items.length,
+      totalPages: items.length ? 1 : 0,
+      ...overrides,
+    };
   }
 
   async function render(): Promise<void> {
@@ -49,17 +59,24 @@ describe('ActivityLog', () => {
 
     await render();
 
-    expect(api.list).toHaveBeenCalledWith({ page: 1, pageSize: 20, action: null, entityType: null });
+    expect(api.list).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 20,
+      action: null,
+      entityType: null,
+    });
     expect(sentences()).toEqual(['jane@example.com created task Write report']);
     expect(element.querySelector('h1')?.textContent).toBe('Activity log');
   });
 
-  it('offers this application\'s record types as a filter', async () => {
+  it("offers this application's record types as a filter", async () => {
     api.list.mockReturnValue(of(page([buildActivity()])));
 
     await render();
 
-    const options = Array.from(element.querySelectorAll('select[name="recordType"] option')).map((o) => o.textContent!.trim());
+    const options = Array.from(element.querySelectorAll('select[name="recordType"] option')).map(
+      (o) => o.textContent!.trim(),
+    );
     expect(options).toEqual(['All records', 'Tasks', 'Users']);
   });
 
@@ -72,14 +89,26 @@ describe('ActivityLog', () => {
   });
 
   it('filters by action and by record type, starting again from the first page', async () => {
-    api.list.mockReturnValue(of(page([buildActivity()], { page: 3, totalPages: 5, totalCount: 90 })));
+    api.list.mockReturnValue(
+      of(page([buildActivity()], { page: 3, totalPages: 5, totalCount: 90 })),
+    );
     await render();
 
     await choose('action', 'Deleted');
-    expect(api.list).toHaveBeenLastCalledWith({ page: 1, pageSize: 20, action: 'Deleted', entityType: null });
+    expect(api.list).toHaveBeenLastCalledWith({
+      page: 1,
+      pageSize: 20,
+      action: 'Deleted',
+      entityType: null,
+    });
 
     await choose('recordType', 'User');
-    expect(api.list).toHaveBeenLastCalledWith({ page: 1, pageSize: 20, action: 'Deleted', entityType: 'User' });
+    expect(api.list).toHaveBeenLastCalledWith({
+      page: 1,
+      pageSize: 20,
+      action: 'Deleted',
+      entityType: 'User',
+    });
   });
 
   it('clears the filters on request', async () => {
@@ -90,15 +119,24 @@ describe('ActivityLog', () => {
     button('Clear filters').click();
     await fixture.whenStable();
 
-    expect(api.list).toHaveBeenLastCalledWith({ page: 1, pageSize: 20, action: null, entityType: null });
+    expect(api.list).toHaveBeenLastCalledWith({
+      page: 1,
+      pageSize: 20,
+      action: null,
+      entityType: null,
+    });
     expect(element.querySelector<HTMLSelectElement>('select[name="action"]')!.value).toBe('');
   });
 
   it('pages through older and newer entries', async () => {
-    api.list.mockReturnValue(of(page([buildActivity()], { page: 1, totalPages: 3, totalCount: 55 })));
+    api.list.mockReturnValue(
+      of(page([buildActivity()], { page: 1, totalPages: 3, totalCount: 55 })),
+    );
     await render();
 
-    api.list.mockReturnValue(of(page([buildActivity()], { page: 2, totalPages: 3, totalCount: 55 })));
+    api.list.mockReturnValue(
+      of(page([buildActivity()], { page: 2, totalPages: 3, totalCount: 55 })),
+    );
     button('Older').click();
     await fixture.whenStable();
 
@@ -107,7 +145,9 @@ describe('ActivityLog', () => {
   });
 
   it('refreshes the page it is on', async () => {
-    api.list.mockReturnValue(of(page([buildActivity()], { page: 2, totalPages: 3, totalCount: 55 })));
+    api.list.mockReturnValue(
+      of(page([buildActivity()], { page: 2, totalPages: 3, totalCount: 55 })),
+    );
     await render();
 
     button('Refresh').click();
@@ -116,10 +156,27 @@ describe('ActivityLog', () => {
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
   });
 
+  it('retries the page that failed, not the one still on screen', async () => {
+    api.list.mockReturnValue(
+      of(page([buildActivity()], { page: 1, totalPages: 3, totalCount: 55 })),
+    );
+    await render();
+    api.list.mockReturnValue(throwError(() => new Error('offline')));
+    button('Older').click();
+    await fixture.whenStable();
+
+    button('Try again').click();
+    await fixture.whenStable();
+
+    expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+  });
+
   it('shows an error with a retry when the log cannot be loaded', async () => {
     api.list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     await render();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain("We couldn't load the activity log");
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't load the activity log",
+    );
 
     api.list.mockReturnValue(of(page([buildActivity()])));
     button('Try again').click();

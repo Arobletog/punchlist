@@ -5,7 +5,11 @@ describe('toApiError', () => {
   it('uses the problem title as the message', () => {
     const error = new HttpErrorResponse({ status: 409, error: { title: 'Email already used.' } });
 
-    expect(toApiError(error)).toEqual({ message: 'Email already used.', fieldErrors: {}, code: null });
+    expect(toApiError(error)).toEqual({
+      message: 'Email already used.',
+      fieldErrors: {},
+      code: null,
+    });
   });
 
   it('maps validation errors to camelCase control names, keeping the first message', () => {
@@ -13,7 +17,10 @@ describe('toApiError', () => {
       status: 400,
       error: {
         title: 'One or more validation errors occurred.',
-        errors: { DueDate: ['Due date cannot be in the past.', 'Second message'], Title: ['Required.'] },
+        errors: {
+          DueDate: ['Due date cannot be in the past.', 'Second message'],
+          Title: ['Required.'],
+        },
       },
     });
 
@@ -26,7 +33,10 @@ describe('toApiError', () => {
   it('keeps the machine-readable code of the problem', () => {
     const error = new HttpErrorResponse({
       status: 403,
-      error: { title: 'Confirm your email address before signing in.', code: 'auth.email_not_confirmed' },
+      error: {
+        title: 'Confirm your email address before signing in.',
+        code: 'auth.email_not_confirmed',
+      },
     });
 
     expect(toApiError(error).code).toBe('auth.email_not_confirmed');
@@ -60,7 +70,10 @@ describe('describeApiError', () => {
   });
 
   it('uses the problem title when there are no field messages', () => {
-    const error = new HttpErrorResponse({ status: 404, error: { title: 'The user no longer exists.' } });
+    const error = new HttpErrorResponse({
+      status: 404,
+      error: { title: 'The user no longer exists.' },
+    });
 
     expect(describeApiError(error)).toBe('The user no longer exists.');
   });

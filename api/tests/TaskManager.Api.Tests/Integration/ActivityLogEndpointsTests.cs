@@ -1,11 +1,10 @@
 using System.Net;
-using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
 using Shouldly;
-using TaskManager.Application.Activity;
-using TaskManager.Application.Auth;
-using TaskManager.Application.Tasks;
-using TaskManager.Application.Users;
+using TaskManager.Application.Common;
+using TaskManager.Application.Features.Activity.Models;
+using TaskManager.Application.Features.Auth.Models;
+using TaskManager.Application.Features.Tasks.Models;
+using TaskManager.Application.Features.Users.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Tests.Integration;

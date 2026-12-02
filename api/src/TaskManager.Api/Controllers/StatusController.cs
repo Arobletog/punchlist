@@ -5,8 +5,6 @@ using TaskManager.Application.Abstractions;
 
 namespace TaskManager.Api.Controllers;
 
-public sealed record StatusResponse(string Service, string Status, DateTime ServerTimeUtc);
-
 [Route("api/status")]
 [AllowAnonymous]
 public sealed class StatusController(IDateTimeProvider clock) : ApiController

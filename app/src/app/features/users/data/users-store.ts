@@ -60,7 +60,9 @@ export class UsersStore {
   }
 
   private replace(updated: User): User {
-    this.items.update((users) => sortUsers(users.map((user) => (user.id === updated.id ? updated : user))));
+    this.items.update((users) =>
+      sortUsers(users.map((user) => (user.id === updated.id ? updated : user))),
+    );
 
     return updated;
   }

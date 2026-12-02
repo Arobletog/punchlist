@@ -1,13 +1,8 @@
 using Microsoft.Extensions.Logging;
 using TaskManager.Application.Abstractions;
+using TaskManager.Infrastructure.Storage.Interfaces;
 
 namespace TaskManager.Infrastructure.Storage;
-
-/// <summary>A storage whose bucket or container can be created on demand.</summary>
-public interface IProvisionableStorage
-{
-    Task EnsureCreatedAsync(CancellationToken cancellationToken);
-}
 
 /// <summary>
 /// Creates the bucket or container when it is missing. A convenience for local development against an

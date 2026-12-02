@@ -22,7 +22,9 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/auth`;
   private readonly session = signal<AuthSession | null>(readStoredSession());
-  private readonly lastUser = signal<RememberedUser | null>(readStored<RememberedUser>(REMEMBERED_USER_KEY));
+  private readonly lastUser = signal<RememberedUser | null>(
+    readStored<RememberedUser>(REMEMBERED_USER_KEY),
+  );
 
   readonly user = computed(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);

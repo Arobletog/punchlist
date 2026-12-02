@@ -1,10 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Shouldly;
-using TaskManager.Application.Auth;
-using TaskManager.Application.Users;
+using TaskManager.Application.Features.Auth.Models;
+using TaskManager.Application.Features.Users.Models;
 
 namespace TaskManager.Api.Tests.Integration;
 

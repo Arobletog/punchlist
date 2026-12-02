@@ -70,7 +70,9 @@ export class ActivityLogView {
   protected readonly actionLabels = ACTIVITY_ACTION_LABELS;
   protected readonly actionIcons = ACTION_ICONS;
 
-  protected readonly hasFilters = computed(() => this.filter().action !== null || this.filter().entityType !== null);
+  protected readonly hasFilters = computed(
+    () => this.filter().action !== null || this.filter().entityType !== null,
+  );
 
   /** Everything the template needs per record, worked out once per change instead of on every check. */
   protected readonly rows = computed(() => {

@@ -23,9 +23,19 @@ describe('UserList', () => {
   let fixture: ComponentFixture<UserList>;
   let element: HTMLElement;
 
-  const admin = buildUser({ id: 'admin', fullName: 'Ada Admin', email: 'ada@example.com', role: 'Admin' });
+  const admin = buildUser({
+    id: 'admin',
+    fullName: 'Ada Admin',
+    email: 'ada@example.com',
+    role: 'Admin',
+  });
   const john = buildUser({ id: 'john', fullName: 'John Roe', email: 'john@example.com' });
-  const mia = buildUser({ id: 'mia', fullName: 'Mia Unconfirmed', email: 'mia@example.com', isEmailConfirmed: false });
+  const mia = buildUser({
+    id: 'mia',
+    fullName: 'Mia Unconfirmed',
+    email: 'mia@example.com',
+    isEmailConfirmed: false,
+  });
 
   beforeAll(polyfillDialog);
 
@@ -58,13 +68,16 @@ describe('UserList', () => {
   }
 
   function names(): string[] {
-    return rows().map((row) => row.querySelector('.user-name')!.textContent!.replace('(you)', '').trim());
+    return rows().map((row) =>
+      row.querySelector('.user-name')!.textContent!.replace('(you)', '').trim(),
+    );
   }
 
   function button(label: string, within: HTMLElement = element): HTMLButtonElement {
     const match = Array.from(within.querySelectorAll('button')).find(
       (candidate) =>
-        candidate.textContent!.trim().startsWith(label) || candidate.getAttribute('aria-label') === label,
+        candidate.textContent!.trim().startsWith(label) ||
+        candidate.getAttribute('aria-label') === label,
     );
 
     if (!match) {
@@ -131,7 +144,9 @@ describe('UserList', () => {
   it('shows an error with a retry when the list cannot be loaded', async () => {
     api.list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     await create();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain("We couldn't load the users");
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't load the users",
+    );
 
     api.list.mockReturnValue(of([admin]));
     await click(button('Try again'));
@@ -141,7 +156,12 @@ describe('UserList', () => {
 
   it('creates a user and says a confirmation email was sent', async () => {
     await render();
-    const created = buildUser({ id: 'new', fullName: 'Bea New', email: 'bea@example.com', isEmailConfirmed: false });
+    const created = buildUser({
+      id: 'new',
+      fullName: 'Bea New',
+      email: 'bea@example.com',
+      isEmailConfirmed: false,
+    });
     api.create.mockReturnValue(of(created));
 
     await click(button('New user'));
@@ -157,7 +177,9 @@ describe('UserList', () => {
       password: 'Secret123',
     });
     expect(names()).toEqual(['Ada Admin', 'Bea New', 'John Roe', 'Mia Unconfirmed']);
-    expect(toasts.success).toHaveBeenCalledWith('User created. A confirmation email was sent to bea@example.com.');
+    expect(toasts.success).toHaveBeenCalledWith(
+      'User created. A confirmation email was sent to bea@example.com.',
+    );
     expect(element.querySelector('dialog')).toBeNull();
   });
 
@@ -165,7 +187,11 @@ describe('UserList', () => {
     await render();
     api.create.mockReturnValue(
       throwError(
-        () => new HttpErrorResponse({ status: 409, error: { title: 'Another account already uses this email.' } }),
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { title: 'Another account already uses this email.' },
+          }),
       ),
     );
 
@@ -175,7 +201,9 @@ describe('UserList', () => {
     type('#user-password', 'Secret123');
     await submitForm();
 
-    expect(element.querySelector('dialog .alert')?.textContent).toContain('already uses this email');
+    expect(element.querySelector('dialog .alert')?.textContent).toContain(
+      'already uses this email',
+    );
     expect(names().length).toBe(3);
   });
 
@@ -200,13 +228,17 @@ describe('UserList', () => {
 
   it('says so when a changed email needs to be confirmed again', async () => {
     await render();
-    api.update.mockReturnValue(of({ ...john, email: 'john.new@example.com', isEmailConfirmed: false }));
+    api.update.mockReturnValue(
+      of({ ...john, email: 'john.new@example.com', isEmailConfirmed: false }),
+    );
 
     await click(button('Edit John Roe'));
     type('#user-email', 'john.new@example.com');
     await submitForm();
 
-    expect(toasts.success).toHaveBeenCalledWith('User updated. A confirmation email was sent to john.new@example.com.');
+    expect(toasts.success).toHaveBeenCalledWith(
+      'User updated. A confirmation email was sent to john.new@example.com.',
+    );
     expect(rows()[1].querySelector('.status-badge')?.textContent).toBe('Awaiting confirmation');
   });
 
@@ -306,7 +338,10 @@ describe('UserList', () => {
   it('reports a failed deletion and keeps the user in the list', async () => {
     await render();
     api.delete.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 404, error: { title: 'The user no longer exists.' } })),
+      throwError(
+        () =>
+          new HttpErrorResponse({ status: 404, error: { title: 'The user no longer exists.' } }),
+      ),
     );
 
     await click(button('Delete John Roe'));

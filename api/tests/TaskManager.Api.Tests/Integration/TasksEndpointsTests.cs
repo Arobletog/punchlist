@@ -1,7 +1,6 @@
 using System.Net;
-using System.Net.Http.Json;
 using Shouldly;
-using TaskManager.Application.Tasks;
+using TaskManager.Application.Features.Tasks.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Tests.Integration;

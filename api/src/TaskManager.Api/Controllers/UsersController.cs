@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManager.Api.Common;
-using TaskManager.Application.Users;
+using TaskManager.Application.Features.Users;
+using TaskManager.Application.Features.Users.Interfaces;
+using TaskManager.Application.Features.Users.Models;
 
 namespace TaskManager.Api.Controllers;
 
@@ -22,9 +24,7 @@ public sealed class UsersController(IUserService userService, IUserPhotoService 
     [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCurrent(CancellationToken cancellationToken)
     {
-        var result = await userService.GetCurrentAsync(cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await userService.GetCurrentAsync(cancellationToken));
     }
 
     /// <summary>Updates the profile of the authenticated user.</summary>
@@ -33,9 +33,7 @@ public sealed class UsersController(IUserService userService, IUserPhotoService 
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateCurrent(UpdateProfileRequest request, CancellationToken cancellationToken)
     {
-        var result = await userService.UpdateCurrentAsync(request, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await userService.UpdateCurrentAsync(request, cancellationToken));
     }
 
     /// <summary>
@@ -47,20 +45,21 @@ public sealed class UsersController(IUserService userService, IUserPhotoService 
     [Produces("image/jpeg", "image/png", "image/webp")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetPhoto(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetPhoto(
+        Guid id,
+        [FromQuery(Name = "v")] string? version,
+        CancellationToken cancellationToken)
     {
-        var result = await photoService.OpenAsync(id, cancellationToken);
+        var photo = await photoService.OpenAsync(id, cancellationToken);
 
-        if (!result.IsSuccess)
-        {
-            return Problem(result.Error);
-        }
-
-        // Every upload gets a new version in the URL, so a given URL never changes content.
-        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        // The web app asks for a photo by its version (?v=...), and every upload gets a new one, so that
+        // address can be cached for good. Without a version the address always means "the current photo".
+        Response.Headers.CacheControl = string.IsNullOrEmpty(version)
+            ? "no-cache"
+            : "public, max-age=31536000, immutable";
         Response.Headers.XContentTypeOptions = "nosniff";
 
-        return File(result.Value.Content, result.Value.ContentType);
+        return File(photo.Content, photo.ContentType);
     }
 
     /// <summary>Uploads or replaces a profile photo (your own, or anyone's for administrators).</summary>
@@ -75,10 +74,8 @@ public sealed class UsersController(IUserService userService, IUserPhotoService 
     {
         await using var content = photo?.OpenReadStream() ?? Stream.Null;
 
-        var result = await photoService.UploadAsync(
-            id, new PhotoUpload(content, photo?.Length ?? 0), cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await photoService.UploadAsync(
+            id, new PhotoUpload(content, photo?.Length ?? 0), cancellationToken));
     }
 
     /// <summary>Removes a profile photo (your own, or anyone's for administrators).</summary>
@@ -88,8 +85,6 @@ public sealed class UsersController(IUserService userService, IUserPhotoService 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemovePhoto(Guid id, CancellationToken cancellationToken)
     {
-        var result = await photoService.RemoveAsync(id, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await photoService.RemoveAsync(id, cancellationToken));
     }
 }

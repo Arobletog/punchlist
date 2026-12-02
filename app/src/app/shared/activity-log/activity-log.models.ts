@@ -72,7 +72,8 @@ export function describeActivity(entry: ActivityRecord): ActivitySentence {
 
   // A user changing their own account (or opening their confirmation link, when nobody is signed in).
   const isOwnAccount =
-    entry.entityType === 'User' && (!entry.actorName || (!!entry.actorId && entry.actorId === entry.entityId));
+    entry.entityType === 'User' &&
+    (!entry.actorName || (!!entry.actorId && entry.actorId === entry.entityId));
 
   if (entry.action === 'Updated' && isOwnAccount) {
     return { actor: entry.actorName ?? entry.summary, verb: 'updated their account', target: null };
@@ -99,7 +100,10 @@ export function countryName(code: string | null | undefined, locale = 'en'): str
   }
 
   try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code.toUpperCase()) ?? code.toUpperCase();
+    return (
+      new Intl.DisplayNames([locale], { type: 'region' }).of(code.toUpperCase()) ??
+      code.toUpperCase()
+    );
   } catch {
     return code.toUpperCase();
   }

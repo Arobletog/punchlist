@@ -70,7 +70,9 @@ describe('Login', () => {
   }
 
   function feedback(): string[] {
-    return Array.from(element.querySelectorAll('.invalid-feedback')).map((node) => node.textContent!.trim());
+    return Array.from(element.querySelectorAll('.invalid-feedback')).map((node) =>
+      node.textContent!.trim(),
+    );
   }
 
   describe('first step: the email', () => {
@@ -137,7 +139,10 @@ describe('Login', () => {
       await render();
       await enterEmail('jane@example.com');
 
-      const link = element.querySelector('#password')!.closest('.mb-4')!.querySelector('.field-foot a');
+      const link = element
+        .querySelector('#password')!
+        .closest('.mb-4')!
+        .querySelector('.field-foot a');
 
       expect(link?.textContent).toBe('Forgot password?');
       expect(link?.getAttribute('href')).toBe('/forgot-password');
@@ -150,7 +155,9 @@ describe('Login', () => {
       const username = element.querySelector<HTMLInputElement>('input[autocomplete="username"]')!;
 
       expect(username.value).toBe('jane@example.com');
-      expect(element.querySelector('#password')?.getAttribute('autocomplete')).toBe('current-password');
+      expect(element.querySelector('#password')?.getAttribute('autocomplete')).toBe(
+        'current-password',
+      );
     });
 
     it('requires a password', async () => {
@@ -216,7 +223,10 @@ describe('Login', () => {
   it('shows the API message when the credentials are wrong, and stays on the password step', async () => {
     await render();
     auth.login.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 401, error: { title: 'Invalid email or password.' } })),
+      throwError(
+        () =>
+          new HttpErrorResponse({ status: 401, error: { title: 'Invalid email or password.' } }),
+      ),
     );
 
     await signIn('jane@example.com', 'Wrong123');
@@ -234,7 +244,10 @@ describe('Login', () => {
     element.querySelector<HTMLButtonElement>('.demo-hint button')!.click();
     await fixture.whenStable();
 
-    expect(auth.login).toHaveBeenCalledWith({ email: 'demo@taskmanager.dev', password: 'Demo123!' });
+    expect(auth.login).toHaveBeenCalledWith({
+      email: 'demo@taskmanager.dev',
+      password: 'Demo123!',
+    });
   });
 
   describe('when the email is not confirmed yet', () => {
@@ -245,7 +258,10 @@ describe('Login', () => {
           () =>
             new HttpErrorResponse({
               status: 403,
-              error: { title: 'Confirm your email address before signing in.', code: 'auth.email_not_confirmed' },
+              error: {
+                title: 'Confirm your email address before signing in.',
+                code: 'auth.email_not_confirmed',
+              },
             }),
         ),
       );
@@ -255,7 +271,9 @@ describe('Login', () => {
     it('explains what to do instead of showing a plain error', async () => {
       await loginWithUnconfirmedAccount();
 
-      expect(element.querySelector('.alert-warning')?.textContent).toContain('Confirm your email first');
+      expect(element.querySelector('.alert-warning')?.textContent).toContain(
+        'Confirm your email first',
+      );
       expect(element.querySelector('.alert-warning')?.textContent).toContain('jane@example.com');
       expect(element.querySelector('.alert-danger')).toBeNull();
       expect(navigateByUrl).not.toHaveBeenCalled();
@@ -269,7 +287,9 @@ describe('Login', () => {
       await fixture.whenStable();
 
       expect(auth.resendConfirmation).toHaveBeenCalledWith('jane@example.com');
-      expect(element.querySelector('.alert-warning')?.textContent).toContain('A new link is on its way.');
+      expect(element.querySelector('.alert-warning')?.textContent).toContain(
+        'A new link is on its way.',
+      );
     });
   });
 

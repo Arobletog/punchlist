@@ -3,19 +3,14 @@ using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using TaskManager.Infrastructure.Email.Interfaces;
 
 namespace TaskManager.Infrastructure.Email;
 
-public sealed record EmailMessage(string ToAddress, string ToName, string Subject, string TextBody, string HtmlBody);
-
-/// <summary>Delivers an email. Kept separate from what the email says so each can be tested alone.</summary>
-public interface IEmailSender
-{
-    Task SendAsync(EmailMessage message, CancellationToken cancellationToken);
-}
-
 internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSender
 {
+    private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
+
     private readonly EmailOptions _options = options.Value;
 
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
@@ -28,7 +23,8 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
         mime.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         mime.To.Add(new MailboxAddress(message.ToName, message.ToAddress));
 
-        using var client = new SmtpClient();
+        // The request waits for the email, so an unreachable mail server must give up quickly.
+        using var client = new SmtpClient { Timeout = (int)SendTimeout.TotalMilliseconds };
 
         await client.ConnectAsync(
             _options.Host,

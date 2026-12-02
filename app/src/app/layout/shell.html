@@ -9,7 +9,12 @@
       [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
       (click)="menuOpen.set(!menuOpen())"
     >
-      <i class="bi fs-4" [class.bi-list]="!menuOpen()" [class.bi-x-lg]="menuOpen()" aria-hidden="true"></i>
+      <i
+        class="bi fs-4"
+        [class.bi-list]="!menuOpen()"
+        [class.bi-x-lg]="menuOpen()"
+        aria-hidden="true"
+      ></i>
     </button>
 
     <a class="brand" routerLink="/tasks">

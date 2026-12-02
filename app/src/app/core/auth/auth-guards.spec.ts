@@ -16,7 +16,10 @@ describe('route guards', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthService, useValue: { token: () => token, isAdmin: () => isAdmin } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { token: () => token, isAdmin: () => isAdmin } },
+      ],
     });
   });
 

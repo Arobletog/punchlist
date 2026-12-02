@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Application.Abstractions;
-using TaskManager.Application.Activity;
 using TaskManager.Domain.Common;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Activity;
@@ -49,7 +48,7 @@ public sealed class AppDbContext(
     /// </summary>
     private void RecordActivity() =>
         ActivityLog.AddRange(
-            activityRecorder.Describe(ChangeTracker, clock.UtcNow, currentUser, requestContext.Client));
+            activityRecorder.Describe(ChangeTracker, clock.UtcNow, currentUser, requestContext));
 
     /// <summary>
     /// The single place where audit fields are written. Every save goes through here, so a new

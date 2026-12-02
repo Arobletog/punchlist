@@ -28,10 +28,16 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   return next(authorized).pipe(
     catchError((error: unknown) => {
       // A 401 on login just means wrong credentials; anywhere else the session is no longer valid.
-      if (error instanceof HttpErrorResponse && error.status === 401 && isApiCall && !isAuthCall) {
+      const sessionRejected =
+        error instanceof HttpErrorResponse && error.status === 401 && isApiCall && !isAuthCall;
+
+      // Several requests can be in flight when the session ends; only the first one reacts.
+      if (sessionRejected && auth.token()) {
+        const returnUrl = router.url;
+
         auth.logout();
         toasts.error('Your session has expired. Please sign in again.');
-        void router.navigate(['/login']);
+        void router.navigate(['/login'], { queryParams: { returnUrl } });
       }
 
       return throwError(() => error);

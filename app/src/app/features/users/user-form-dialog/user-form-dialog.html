@@ -2,7 +2,13 @@
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <header class="d-flex align-items-center justify-content-between px-4 pt-4">
       <h2 id="user-form-title" class="h5 mb-0">{{ isEdit() ? 'Edit user' : 'New user' }}</h2>
-      <button type="button" class="btn-close" aria-label="Close" [disabled]="saving()" (click)="cancel()"></button>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="Close"
+        [disabled]="saving()"
+        (click)="cancel()"
+      ></button>
     </header>
 
     <div class="p-4">
@@ -52,8 +58,11 @@
           <div class="invalid-feedback">{{ message }}</div>
         } @else {
           <div id="user-email-help" class="form-text">
-            @if (isEdit()) {
-              Changing the address sends a new confirmation link; the user cannot sign in until they open it.
+            @if (isSelf()) {
+              You cannot change your own email address.
+            } @else if (isEdit()) {
+              Changing the address sends a new confirmation link; the user cannot sign in until they
+              open it.
             } @else {
               The user receives a confirmation link and can sign in once they open it.
             }
@@ -64,7 +73,12 @@
       <div class="row g-3">
         <div class="col-12 col-sm-6">
           <label for="user-role" class="form-label">Role</label>
-          <select id="user-role" class="form-select" formControlName="role" aria-describedby="user-role-help">
+          <select
+            id="user-role"
+            class="form-select"
+            formControlName="role"
+            aria-describedby="user-role-help"
+          >
             @for (role of roles; track role) {
               <option [value]="role">{{ roleLabels[role] }}</option>
             }
@@ -97,7 +111,9 @@
     </div>
 
     <footer class="dialog-actions px-4 pb-4">
-      <button type="button" class="btn btn-light" [disabled]="saving()" (click)="cancel()">Cancel</button>
+      <button type="button" class="btn btn-light" [disabled]="saving()" (click)="cancel()">
+        Cancel
+      </button>
       <button type="submit" class="btn btn-primary" [disabled]="saving()">
         @if (saving()) {
           <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>

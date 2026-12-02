@@ -26,7 +26,9 @@ describe('Avatar', () => {
   it('shows the photo when there is one', async () => {
     await render({ name: 'Jane Doe', photoUrl: 'https://cdn.example.com/jane.png' });
 
-    expect(element.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example.com/jane.png');
+    expect(element.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.example.com/jane.png',
+    );
     expect(element.textContent?.trim()).toBe('');
   });
 
@@ -48,7 +50,9 @@ describe('Avatar', () => {
     fixture.componentRef.setInput('photoUrl', 'https://cdn.example.com/new.png');
     await fixture.whenStable();
 
-    expect(element.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example.com/new.png');
+    expect(element.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.example.com/new.png',
+    );
   });
 
   it('is announced by name, unless the name is already next to it', async () => {

@@ -45,8 +45,8 @@ export class TaskList {
   protected readonly pendingDelete = signal<Task | null>(null);
   protected readonly deleting = signal(false);
 
-  /** Id of the task whose completion toggle is in flight. */
-  protected readonly togglingId = signal<string | null>(null);
+  /** Ids of the tasks whose completion toggle is in flight. */
+  protected readonly toggling = signal<ReadonlySet<string>>(new Set());
 
   protected readonly firstName = computed(() => this.user()?.fullName.split(' ')[0] ?? '');
 
@@ -54,13 +54,15 @@ export class TaskList {
     const filter = this.filter();
     const term = this.search().trim().toLowerCase();
 
-    return this.store.tasks().filter(
-      (task) =>
-        (filter === 'All' || task.status === filter) &&
-        (term === '' ||
-          task.title.toLowerCase().includes(term) ||
-          (task.description ?? '').toLowerCase().includes(term)),
-    );
+    return this.store
+      .tasks()
+      .filter(
+        (task) =>
+          (filter === 'All' || task.status === filter) &&
+          (term === '' ||
+            task.title.toLowerCase().includes(term) ||
+            (task.description ?? '').toLowerCase().includes(term)),
+      );
   });
 
   constructor() {
@@ -108,7 +110,7 @@ export class TaskList {
   protected async toggleCompleted(task: Task): Promise<void> {
     const status = task.status === 'Completed' ? 'Pending' : 'Completed';
 
-    this.togglingId.set(task.id);
+    this.toggling.update((ids) => new Set(ids).add(task.id));
 
     try {
       await this.store.update(task.id, {
@@ -120,7 +122,12 @@ export class TaskList {
     } catch (error) {
       this.toasts.error(toApiError(error).message);
     } finally {
-      this.togglingId.set(null);
+      this.toggling.update((ids) => {
+        const remaining = new Set(ids);
+        remaining.delete(task.id);
+
+        return remaining;
+      });
     }
   }
 

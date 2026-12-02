@@ -3,6 +3,7 @@ using NSubstitute;
 using Shouldly;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Email;
+using TaskManager.Infrastructure.Email.Interfaces;
 
 namespace TaskManager.Infrastructure.Tests.Email;
 

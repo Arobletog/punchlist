@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
 using TaskManager.Api.Infrastructure;
-using TaskManager.Application.Activity;
+using TaskManager.Application.Abstractions;
 
 namespace TaskManager.Api.Tests.Infrastructure;
 

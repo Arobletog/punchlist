@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManager.Api.Common;
-using TaskManager.Application.Users;
+using TaskManager.Application.Features.Users.Interfaces;
+using TaskManager.Application.Features.Users.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Controllers;
@@ -18,9 +19,7 @@ public sealed class UserManagementController(IUserManagementService userManageme
     [ProducesResponseType<IReadOnlyList<UserDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellationToken)
     {
-        var result = await userManagement.ListAsync(cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await userManagement.ListAsync(cancellationToken));
     }
 
     /// <summary>Returns one user.</summary>
@@ -29,9 +28,7 @@ public sealed class UserManagementController(IUserManagementService userManageme
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
-        var result = await userManagement.GetAsync(id, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await userManagement.GetAsync(id, cancellationToken));
     }
 
     /// <summary>Creates a user and emails them a confirmation link.</summary>
@@ -41,11 +38,9 @@ public sealed class UserManagementController(IUserManagementService userManageme
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(CreateUserRequest request, CancellationToken cancellationToken)
     {
-        var result = await userManagement.CreateAsync(request, cancellationToken);
+        var user = await userManagement.CreateAsync(request, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
-            : Problem(result.Error);
+        return CreatedAtAction(nameof(Get), new { id = user.Id }, user);
     }
 
     /// <summary>Updates a user's name, email, role and (optionally) password.</summary>
@@ -56,9 +51,7 @@ public sealed class UserManagementController(IUserManagementService userManageme
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(Guid id, UpdateUserRequest request, CancellationToken cancellationToken)
     {
-        var result = await userManagement.UpdateAsync(id, request, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await userManagement.UpdateAsync(id, request, cancellationToken));
     }
 
     /// <summary>Deletes a user together with their tasks and photo.</summary>
@@ -68,8 +61,8 @@ public sealed class UserManagementController(IUserManagementService userManageme
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var result = await userManagement.DeleteAsync(id, cancellationToken);
+        await userManagement.DeleteAsync(id, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : Problem(result.Error);
+        return NoContent();
     }
 }

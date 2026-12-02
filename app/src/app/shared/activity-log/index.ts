@@ -8,4 +8,9 @@ export {
   describeActivity,
   timeAgo,
 } from './activity-log.models';
-export type { ActivityAction, ActivityFilter, ActivityRecord, ActivitySentence } from './activity-log.models';
+export type {
+  ActivityAction,
+  ActivityFilter,
+  ActivityRecord,
+  ActivitySentence,
+} from './activity-log.models';

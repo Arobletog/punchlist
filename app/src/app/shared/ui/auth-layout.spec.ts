@@ -21,7 +21,9 @@ describe('AuthLayout', () => {
 
   it('shows the page content in the main area, beside the brand panel', () => {
     expect(element.querySelector('main h1')?.textContent).toBe('Sign in');
-    expect(element.querySelector('aside.auth-brand')?.textContent).toContain("Nothing's done until it's ticked off.");
+    expect(element.querySelector('aside.auth-brand')?.textContent).toContain(
+      "Nothing's done until it's ticked off.",
+    );
   });
 
   it('keeps the page heading as the only h1', () => {

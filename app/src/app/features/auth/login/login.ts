@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,6 +10,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth-service';
@@ -40,6 +42,7 @@ export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** Bound from the `returnUrl` query parameter set by the auth guard. */
@@ -113,20 +116,23 @@ export class Login {
     this.submitting.set(true);
     this.clearMessages();
 
-    this.auth.login(credentials).subscribe({
-      next: () => void this.router.navigateByUrl(this.safeReturnUrl()),
-      error: (error: unknown) => {
-        const apiError = toApiError(error);
+    this.auth
+      .login(credentials)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => void this.router.navigateByUrl(this.safeReturnUrl()),
+        error: (error: unknown) => {
+          const apiError = toApiError(error);
 
-        if (apiError.code === EMAIL_NOT_CONFIRMED) {
-          this.unconfirmedEmail.set(credentials.email);
-        } else {
-          this.errorMessage.set(apiError.message);
-        }
+          if (apiError.code === EMAIL_NOT_CONFIRMED) {
+            this.unconfirmedEmail.set(credentials.email);
+          } else {
+            this.errorMessage.set(apiError.message);
+          }
 
-        this.submitting.set(false);
-      },
-    });
+          this.submitting.set(false);
+        },
+      });
   }
 
   protected resendConfirmation(): void {

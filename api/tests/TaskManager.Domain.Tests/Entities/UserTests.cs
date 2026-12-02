@@ -294,4 +294,17 @@ public class UserTests
     }
 
     private static User NewUser() => User.Create("jane@example.com", "Jane Doe", "hash");
+
+    [Fact]
+    public void ChangeEmail_CancelsAPendingPasswordReset_BecauseThatLinkWentToTheOldAddress()
+    {
+        var user = NewUser();
+        user.IssuePasswordResetToken(TokenHash, Now.AddHours(1));
+
+        user.ChangeEmail("new@example.com");
+
+        user.CanResetPasswordWith(TokenHash, Now).ShouldBeFalse();
+        user.ResetPassword(TokenHash, "new-hash", Now).ShouldBeFalse();
+        user.IsEmailConfirmed.ShouldBeFalse();
+    }
 }

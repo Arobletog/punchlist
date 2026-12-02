@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiError } from '../../../core/http/api-error';
 import {
@@ -86,10 +94,13 @@ export class UserFormDialog {
     });
 
     effect(() => {
+      // The API refuses both: losing the role or waiting on a mistyped address would lock you out.
       if (this.isSelf()) {
         this.form.controls.role.disable();
+        this.form.controls.email.disable();
       } else {
         this.form.controls.role.enable();
+        this.form.controls.email.enable();
       }
     });
 

@@ -1,30 +1,21 @@
 using FluentValidation;
+using ValidationException = TaskManager.Application.Exceptions.ValidationException;
 
 namespace TaskManager.Application.Common;
 
 internal static class ValidationExtensions
 {
-    /// <summary>
-    /// Runs the validator and returns a validation <see cref="Error"/>, or null when the request is valid.
-    /// </summary>
-    public static async Task<Error?> ValidateRequestAsync<T>(
+    /// <summary>Runs the validator and throws a <see cref="ValidationException"/> when the request is invalid.</summary>
+    public static async Task EnsureValidAsync<T>(
         this IValidator<T> validator,
         T request,
         CancellationToken cancellationToken)
     {
         var result = await validator.ValidateAsync(request, cancellationToken);
 
-        if (result.IsValid)
+        if (!result.IsValid)
         {
-            return null;
+            throw new ValidationException(result);
         }
-
-        var errors = result.Errors
-            .GroupBy(failure => failure.PropertyName)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Select(failure => failure.ErrorMessage).Distinct().ToArray());
-
-        return Error.Validation(errors);
     }
 }

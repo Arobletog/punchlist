@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManager.Api.Common;
-using TaskManager.Application.Tasks;
+using TaskManager.Application.Features.Tasks.Interfaces;
+using TaskManager.Application.Features.Tasks.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Controllers;
@@ -23,9 +24,7 @@ public sealed class TasksController(ITaskService taskService) : ApiController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
-        var result = await taskService.GetAsync(id, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await taskService.GetAsync(id, cancellationToken));
     }
 
     /// <summary>Creates a task owned by the authenticated user.</summary>
@@ -34,11 +33,9 @@ public sealed class TasksController(ITaskService taskService) : ApiController
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create(CreateTaskRequest request, CancellationToken cancellationToken)
     {
-        var result = await taskService.CreateAsync(request, cancellationToken);
+        var task = await taskService.CreateAsync(request, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value)
-            : Problem(result.Error);
+        return CreatedAtAction(nameof(Get), new { id = task.Id }, task);
     }
 
     /// <summary>Replaces the editable fields of a task.</summary>
@@ -48,9 +45,7 @@ public sealed class TasksController(ITaskService taskService) : ApiController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(Guid id, UpdateTaskRequest request, CancellationToken cancellationToken)
     {
-        var result = await taskService.UpdateAsync(id, request, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await taskService.UpdateAsync(id, request, cancellationToken));
     }
 
     /// <summary>Deletes a task.</summary>
@@ -59,8 +54,8 @@ public sealed class TasksController(ITaskService taskService) : ApiController
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var result = await taskService.DeleteAsync(id, cancellationToken);
+        await taskService.DeleteAsync(id, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : Problem(result.Error);
+        return NoContent();
     }
 }

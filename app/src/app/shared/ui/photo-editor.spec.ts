@@ -35,7 +35,9 @@ describe('PhotoEditor', () => {
   }
 
   function buttons(): string[] {
-    return Array.from(element.querySelectorAll('button')).map((button) => button.textContent!.trim());
+    return Array.from(element.querySelectorAll('button')).map((button) =>
+      button.textContent!.trim(),
+    );
   }
 
   it('offers to upload a photo when there is none', async () => {
@@ -110,6 +112,8 @@ describe('PhotoEditor', () => {
     fixture.componentRef.setInput('busy', true);
     await fixture.whenStable();
 
-    expect(Array.from(element.querySelectorAll('button')).every((button) => button.disabled)).toBe(true);
+    expect(Array.from(element.querySelectorAll('button')).every((button) => button.disabled)).toBe(
+      true,
+    );
   });
 });

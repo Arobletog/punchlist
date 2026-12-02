@@ -34,7 +34,9 @@ describe('UserFormDialog', () => {
   }
 
   function errors(): string[] {
-    return Array.from(element.querySelectorAll('.invalid-feedback')).map((node) => node.textContent!.trim());
+    return Array.from(element.querySelectorAll('.invalid-feedback')).map((node) =>
+      node.textContent!.trim(),
+    );
   }
 
   describe('creating a user', () => {
@@ -53,7 +55,11 @@ describe('UserFormDialog', () => {
       await submit();
 
       expect(saved).toEqual([]);
-      expect(errors()).toEqual(['Full name is required.', 'Email is required.', 'Password is required.']);
+      expect(errors()).toEqual([
+        'Full name is required.',
+        'Email is required.',
+        'Password is required.',
+      ]);
     });
 
     it('applies the password policy', async () => {
@@ -84,14 +90,21 @@ describe('UserFormDialog', () => {
   });
 
   describe('editing a user', () => {
-    const john = buildUser({ id: 'user-2', fullName: 'John Roe', email: 'john@example.com', role: 'Admin' });
+    const john = buildUser({
+      id: 'user-2',
+      fullName: 'John Roe',
+      email: 'john@example.com',
+      role: 'Admin',
+    });
 
     it('starts with the current values and a photo editor', async () => {
       await render(john);
 
       expect(element.querySelector('h2')?.textContent).toBe('Edit user');
       expect(element.querySelector<HTMLInputElement>('#user-name')!.value).toBe('John Roe');
-      expect(element.querySelector<HTMLInputElement>('#user-email')!.value).toBe('john@example.com');
+      expect(element.querySelector<HTMLInputElement>('#user-email')!.value).toBe(
+        'john@example.com',
+      );
       expect(element.querySelector<HTMLSelectElement>('#user-role')!.value).toBe('Admin');
       expect(element.querySelector('app-photo-editor')).not.toBeNull();
     });
@@ -135,6 +148,18 @@ describe('UserFormDialog', () => {
 
       await submit();
       expect(saved[0].role).toBe('Admin');
+    });
+
+    it('locks the email when administrators edit themselves, and still sends it', async () => {
+      await render(john, true);
+
+      expect(element.querySelector<HTMLInputElement>('#user-email')!.disabled).toBe(true);
+      expect(element.querySelector('#user-email-help')!.textContent).toContain(
+        'cannot change your own email',
+      );
+      await submit();
+
+      expect(saved[0].email).toBeTruthy();
     });
 
     it('passes photo changes on to the page', async () => {

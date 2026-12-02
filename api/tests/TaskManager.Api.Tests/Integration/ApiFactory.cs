@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Web;
@@ -16,10 +15,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using TaskManager.Application.Abstractions;
-using TaskManager.Application.Auth;
+using TaskManager.Application.Features.Auth.Models;
 using TaskManager.Domain.Entities;
 using TaskManager.Domain.Enums;
 using TaskManager.Infrastructure.Email;
+using TaskManager.Infrastructure.Email.Interfaces;
 using TaskManager.Infrastructure.Persistence;
 
 namespace TaskManager.Api.Tests.Integration;

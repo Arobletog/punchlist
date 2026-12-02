@@ -99,7 +99,10 @@ describe('Profile', () => {
         () =>
           new HttpErrorResponse({
             status: 400,
-            error: { title: 'One or more validation errors occurred.', errors: { FullName: ['Name is not allowed.'] } },
+            error: {
+              title: 'One or more validation errors occurred.',
+              errors: { FullName: ['Name is not allowed.'] },
+            },
           }),
       ),
     );

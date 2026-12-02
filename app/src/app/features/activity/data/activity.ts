@@ -39,6 +39,8 @@ export class ActivityApi {
       params = params.set('entityType', query.entityType);
     }
 
-    return this.http.get<PagedResult<ActivityRecord>>(`${environment.apiUrl}/activity-log`, { params });
+    return this.http.get<PagedResult<ActivityRecord>>(`${environment.apiUrl}/activity-log`, {
+      params,
+    });
   }
 }

@@ -1,11 +1,12 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using Shouldly;
 using TaskManager.Api.Controllers;
-using TaskManager.Application.Activity;
+using TaskManager.Application.Common;
+using TaskManager.Application.Features.Activity.Interfaces;
+using TaskManager.Application.Features.Activity.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Tests.Controllers;
@@ -33,16 +34,5 @@ public class ActivityLogControllerTests
         var result = await _sut.List(ActivityAction.Deleted, "User", TestContext.Current.CancellationToken, page: 2, pageSize: 10);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(page);
-    }
-
-    [Fact]
-    public async Task List_WhenTheUseCaseRefuses_ReturnsForbiddenProblem()
-    {
-        _service.ListAsync(Arg.Any<ActivityLogQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ActivityLogErrors.AdminRequired);
-
-        var result = await _sut.List(null, null, TestContext.Current.CancellationToken);
-
-        result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
 }

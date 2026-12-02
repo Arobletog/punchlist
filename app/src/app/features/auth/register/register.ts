@@ -3,7 +3,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth-service';
 import { toApiError } from '../../../core/http/api-error';
-import { PASSWORD_VALIDATORS, applyServerErrors, controlError } from '../../../shared/forms/control-error';
+import {
+  PASSWORD_VALIDATORS,
+  applyServerErrors,
+  controlError,
+  formLevelError,
+} from '../../../shared/forms/control-error';
 import { AuthLayout } from '../../../shared/ui/auth-layout';
 
 @Component({
@@ -38,13 +43,15 @@ export class Register {
     this.submitting.set(true);
     this.errorMessage.set(null);
 
-    this.auth.register(this.form.getRawValue()).subscribe({
+    const { email, fullName, password } = this.form.getRawValue();
+
+    this.auth.register({ email: email.trim(), fullName: fullName.trim(), password }).subscribe({
       next: (user) => this.registeredEmail.set(user.email),
       error: (error: unknown) => {
         const apiError = toApiError(error);
 
         applyServerErrors(this.form.controls, apiError.fieldErrors);
-        this.errorMessage.set(apiError.message);
+        this.errorMessage.set(formLevelError(this.form.controls, apiError));
         this.submitting.set(false);
       },
     });

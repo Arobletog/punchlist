@@ -556,7 +556,11 @@ a {
 
     // Ruled like a sheet from a pad.
     background:
-      repeating-linear-gradient(to bottom, transparent 0 2.45rem, rgba(246, 243, 236, 0.055) 2.45rem 2.5rem),
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0 2.45rem,
+        rgba(246, 243, 236, 0.055) 2.45rem 2.5rem
+      ),
       var(--app-ink);
   }
 

@@ -1,8 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManager.Api.Common;
-using TaskManager.Application.Auth;
-using TaskManager.Application.Users;
+using TaskManager.Application.Features.Auth.Interfaces;
+using TaskManager.Application.Features.Auth.Models;
+using TaskManager.Application.Features.Users.Models;
 
 namespace TaskManager.Api.Controllers;
 
@@ -20,11 +21,9 @@ public sealed class AuthController(IAuthService authService, IPasswordResetServi
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
     {
-        var result = await authService.RegisterAsync(request, cancellationToken);
+        var user = await authService.RegisterAsync(request, cancellationToken);
 
-        return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : Problem(result.Error);
+        return StatusCode(StatusCodes.Status201Created, user);
     }
 
     /// <summary>Exchanges an email and password for an access token.</summary>
@@ -35,9 +34,7 @@ public sealed class AuthController(IAuthService authService, IPasswordResetServi
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
-        var result = await authService.LoginAsync(request, cancellationToken);
-
-        return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
+        return Ok(await authService.LoginAsync(request, cancellationToken));
     }
 
     /// <summary>Confirms an email address with the token from the confirmation email.</summary>
@@ -46,9 +43,9 @@ public sealed class AuthController(IAuthService authService, IPasswordResetServi
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request, CancellationToken cancellationToken)
     {
-        var result = await authService.ConfirmEmailAsync(request, cancellationToken);
+        await authService.ConfirmEmailAsync(request, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : Problem(result.Error);
+        return NoContent();
     }
 
     /// <summary>
@@ -62,9 +59,9 @@ public sealed class AuthController(IAuthService authService, IPasswordResetServi
         ResendConfirmationRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await authService.ResendConfirmationAsync(request, cancellationToken);
+        await authService.ResendConfirmationAsync(request, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : Problem(result.Error);
+        return NoContent();
     }
 
     /// <summary>
@@ -76,9 +73,9 @@ public sealed class AuthController(IAuthService authService, IPasswordResetServi
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
     {
-        var result = await passwordReset.RequestAsync(request, cancellationToken);
+        await passwordReset.RequestAsync(request, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : Problem(result.Error);
+        return NoContent();
     }
 
     /// <summary>Sets a new password with the token from the reset email.</summary>
@@ -87,8 +84,8 @@ public sealed class AuthController(IAuthService authService, IPasswordResetServi
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
-        var result = await passwordReset.ResetAsync(request, cancellationToken);
+        await passwordReset.ResetAsync(request, cancellationToken);
 
-        return result.IsSuccess ? NoContent() : Problem(result.Error);
+        return NoContent();
     }
 }

@@ -9,7 +9,9 @@ export const PHOTO_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
  * Address of a user's photo, or null when they have none. The version is part of the URL, so the
  * browser can cache a photo forever and still shows a new one right after an upload.
  */
-export function photoUrl(user: Pick<User, 'id' | 'photoVersion'> | null | undefined): string | null {
+export function photoUrl(
+  user: Pick<User, 'id' | 'photoVersion'> | null | undefined,
+): string | null {
   return user?.photoVersion
     ? `${environment.apiUrl}/users/${user.id}/photo?v=${encodeURIComponent(user.photoVersion)}`
     : null;

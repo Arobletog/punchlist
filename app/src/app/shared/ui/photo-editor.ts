@@ -16,7 +16,12 @@ import { Avatar } from './avatar';
 
       <div class="min-w-0">
         <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="busy()" (click)="picker.click()">
+          <button
+            type="button"
+            class="btn btn-outline-primary btn-sm"
+            [disabled]="busy()"
+            (click)="picker.click()"
+          >
             @if (busy()) {
               <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
             } @else {
@@ -26,7 +31,12 @@ import { Avatar } from './avatar';
           </button>
 
           @if (photoUrl()) {
-            <button type="button" class="btn btn-light btn-sm" [disabled]="busy()" (click)="removed.emit()">
+            <button
+              type="button"
+              class="btn btn-light btn-sm"
+              [disabled]="busy()"
+              (click)="removed.emit()"
+            >
               Remove
             </button>
           }

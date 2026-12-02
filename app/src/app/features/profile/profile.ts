@@ -8,7 +8,7 @@ import { USER_ROLE_LABELS, User } from '../../core/models/auth.models';
 import { ToastService } from '../../core/notifications/toast-service';
 import { photoUrl } from '../../core/users/photo';
 import { UsersApi } from '../../core/users/users-api';
-import { applyServerErrors, controlError } from '../../shared/forms/control-error';
+import { applyServerErrors, controlError, formLevelError } from '../../shared/forms/control-error';
 import { PhotoEditor } from '../../shared/ui/photo-editor';
 
 /** The signed-in user's own account: photo and name. */
@@ -44,7 +44,9 @@ export class Profile {
     this.saving.set(true);
 
     try {
-      const updated = await firstValueFrom(this.api.updateProfile(this.form.getRawValue().fullName.trim()));
+      const updated = await firstValueFrom(
+        this.api.updateProfile(this.form.getRawValue().fullName.trim()),
+      );
 
       this.auth.updateUser(updated);
       this.form.reset({ fullName: updated.fullName });
@@ -52,10 +54,12 @@ export class Profile {
     } catch (error) {
       const apiError = toApiError(error);
 
+      const message = formLevelError(this.form.controls, apiError);
+
       applyServerErrors(this.form.controls, apiError.fieldErrors);
 
-      if (Object.keys(apiError.fieldErrors).length === 0) {
-        this.toasts.error(apiError.message);
+      if (message) {
+        this.toasts.error(message);
       }
     } finally {
       this.saving.set(false);

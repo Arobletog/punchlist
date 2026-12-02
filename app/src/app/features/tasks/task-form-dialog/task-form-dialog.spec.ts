@@ -44,7 +44,14 @@ describe('TaskFormDialog', () => {
   });
 
   it('is prefilled when editing', async () => {
-    await render(buildTask({ title: 'Existing', description: 'Details', dueDate: '2026-02-01', status: 'InProgress' }));
+    await render(
+      buildTask({
+        title: 'Existing',
+        description: 'Details',
+        dueDate: '2026-02-01',
+        status: 'InProgress',
+      }),
+    );
 
     expect(element.querySelector('h2')?.textContent).toContain('Edit task');
     expect(element.querySelector<HTMLInputElement>('#task-title')!.value).toBe('Existing');
@@ -69,7 +76,9 @@ describe('TaskFormDialog', () => {
 
     await submit();
 
-    expect(saved).toEqual([{ title: 'Write report', description: null, status: 'Pending', dueDate: null }]);
+    expect(saved).toEqual([
+      { title: 'Write report', description: null, status: 'Pending', dueDate: null },
+    ]);
   });
 
   it('shows validation errors returned by the API under the matching field', async () => {
@@ -82,7 +91,9 @@ describe('TaskFormDialog', () => {
     });
     await fixture.whenStable();
 
-    expect(element.querySelector('.invalid-feedback')?.textContent).toContain('Due date cannot be in the past.');
+    expect(element.querySelector('.invalid-feedback')?.textContent).toContain(
+      'Due date cannot be in the past.',
+    );
     // The field already explains the problem; a generic alert above the form would only repeat it.
     expect(element.querySelector('.alert')).toBeNull();
   });
@@ -90,7 +101,11 @@ describe('TaskFormDialog', () => {
   it('shows a failure that belongs to no field above the form', async () => {
     await render();
 
-    fixture.componentRef.setInput('error', { message: 'The task was not found.', fieldErrors: {}, code: null });
+    fixture.componentRef.setInput('error', {
+      message: 'The task was not found.',
+      fieldErrors: {},
+      code: null,
+    });
     await fixture.whenStable();
 
     expect(element.querySelector('.alert')?.textContent).toContain('The task was not found.');

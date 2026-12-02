@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/http/api-error';
-import { ActivityFilter, ActivityLogView, ActivityRecord, NO_ACTIVITY_FILTER } from '../../../shared/activity-log';
+import {
+  ActivityFilter,
+  ActivityLogView,
+  ActivityRecord,
+  NO_ACTIVITY_FILTER,
+} from '../../../shared/activity-log';
 import { ACTIVITY_ENTITY_TYPES, ActivityApi, PagedResult } from '../data/activity';
 
 const PAGE_SIZE = 20;
@@ -31,7 +36,7 @@ const PAGE_SIZE = 20;
       [entityTypes]="entityTypes"
       (filterChange)="applyFilter($event)"
       (pageChange)="load($event)"
-      (refresh)="load(result()?.page ?? 1)"
+      (refresh)="load(requestedPage)"
     />
   `,
 })
@@ -47,6 +52,9 @@ export class ActivityLog {
   /** Ignores the answer of a request that was overtaken by a newer one (fast filter changes). */
   private latestRequest = 0;
 
+  /** The page on screen, or the one that failed to load: what "Refresh" and "Try again" repeat. */
+  protected requestedPage = 1;
+
   constructor() {
     void this.load(1);
   }
@@ -59,14 +67,19 @@ export class ActivityLog {
   protected async load(page: number): Promise<void> {
     const request = ++this.latestRequest;
 
+    this.requestedPage = page;
+
     this.loading.set(true);
     this.loadError.set(null);
 
     try {
-      const result = await firstValueFrom(this.api.list({ page, pageSize: PAGE_SIZE, ...this.filter() }));
+      const result = await firstValueFrom(
+        this.api.list({ page, pageSize: PAGE_SIZE, ...this.filter() }),
+      );
 
       if (request === this.latestRequest) {
         this.result.set(result);
+        this.requestedPage = result.page;
       }
     } catch (error) {
       if (request === this.latestRequest) {

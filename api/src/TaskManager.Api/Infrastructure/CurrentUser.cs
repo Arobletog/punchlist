@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.IdentityModel.JsonWebTokens;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Exceptions;
 using TaskManager.Domain.Enums;
 using TaskManager.Infrastructure.Security;
 
@@ -14,7 +15,7 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
     private ClaimsPrincipal? Principal => httpContextAccessor.HttpContext?.User;
 
     public Guid UserId =>
-        UserIdOrNull ?? throw new UnauthorizedAccessException("The request is not authenticated.");
+        UserIdOrNull ?? throw new UnauthorizedException("auth.not_authenticated", "Authentication is required.");
 
     public Guid? UserIdOrNull =>
         Guid.TryParse(Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId) ? userId : null;

@@ -1,7 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { buildActivity } from '../../../testing/fixtures';
 import { ActivityLogView } from './activity-log-view';
-import { ActivityFilter, ActivityRecord, countryName, describeActivity, isLocalAddress, timeAgo } from './activity-log.models';
+import {
+  ActivityFilter,
+  ActivityRecord,
+  countryName,
+  describeActivity,
+  isLocalAddress,
+  timeAgo,
+} from './activity-log.models';
 
 describe('ActivityLogView', () => {
   let fixture: ComponentFixture<ActivityLogView>;
@@ -10,7 +17,10 @@ describe('ActivityLogView', () => {
   let pages: number[];
   let refreshes: number;
 
-  async function render(entries: ActivityRecord[] | null, inputs: Record<string, unknown> = {}): Promise<void> {
+  async function render(
+    entries: ActivityRecord[] | null,
+    inputs: Record<string, unknown> = {},
+  ): Promise<void> {
     fixture = TestBed.createComponent(ActivityLogView);
     element = fixture.nativeElement;
     fixture.componentRef.setInput('entries', entries);
@@ -43,20 +53,31 @@ describe('ActivityLogView', () => {
 
   function details(): Record<string, string> {
     return Object.fromEntries(
-      Array.from(element.querySelectorAll('.al-details > div')).map((row) => [text('dt', row), text('dd', row)]),
+      Array.from(element.querySelectorAll('.al-details > div')).map((row) => [
+        text('dt', row),
+        text('dd', row),
+      ]),
     );
   }
 
   it('shows each record as a sentence with what changed', async () => {
     await render([
       buildActivity({ id: 'a', action: 'Updated', changes: 'title, status' }),
-      buildActivity({ id: 'b', action: 'SignedIn', entityType: 'User', summary: 'jane@example.com' }),
+      buildActivity({
+        id: 'b',
+        action: 'SignedIn',
+        entityType: 'User',
+        summary: 'jane@example.com',
+      }),
     ]);
 
     const sentences = Array.from(element.querySelectorAll('.al-what__text')).map((node) =>
       node.textContent!.replace(/\s+/g, ' ').trim(),
     );
-    expect(sentences).toEqual(['jane@example.com updated task Write report', 'jane@example.com signed in']);
+    expect(sentences).toEqual([
+      'jane@example.com updated task Write report',
+      'jane@example.com signed in',
+    ]);
     expect(text('.al-what__changes')).toBe('Changed: title, status');
     expect(element.querySelector('.al-icon')?.getAttribute('data-action')).toBe('Updated');
     expect(text('.al-count')).toBe('2 entries');
@@ -90,7 +111,9 @@ describe('ActivityLogView', () => {
   });
 
   it('shows the browser and operating system with an icon for the kind of device', async () => {
-    await render([buildActivity({ browser: 'Safari 17', operatingSystem: 'iOS 17', deviceType: 'Mobile' })]);
+    await render([
+      buildActivity({ browser: 'Safari 17', operatingSystem: 'iOS 17', deviceType: 'Mobile' }),
+    ]);
 
     expect(text('.al-client')).toBe('Safari 17 · iOS 17');
     expect(element.querySelector('.al-client .bi')?.classList.contains('bi-phone')).toBe(true);
@@ -98,7 +121,14 @@ describe('ActivityLogView', () => {
 
   it('copes with records that have no client details at all', async () => {
     await render([
-      buildActivity({ ipAddress: null, countryCode: null, browser: null, operatingSystem: null, deviceType: null, userAgent: null }),
+      buildActivity({
+        ipAddress: null,
+        countryCode: null,
+        browser: null,
+        operatingSystem: null,
+        deviceType: null,
+        userAgent: null,
+      }),
     ]);
 
     expect(text('.al-where')).toBe('');
@@ -187,8 +217,12 @@ describe('ActivityLogView', () => {
   it('reflects the current filter in the selects', async () => {
     await render([buildActivity()], { filter: { action: 'SignedIn', entityType: 'User' } });
 
-    expect(element.querySelector<HTMLSelectElement>('select[name="action"]')!.value).toBe('SignedIn');
-    expect(element.querySelector<HTMLSelectElement>('select[name="recordType"]')!.value).toBe('User');
+    expect(element.querySelector<HTMLSelectElement>('select[name="action"]')!.value).toBe(
+      'SignedIn',
+    );
+    expect(element.querySelector<HTMLSelectElement>('select[name="recordType"]')!.value).toBe(
+      'User',
+    );
   });
 
   it('hides the record type filter when the owner offers no record types', async () => {
@@ -250,7 +284,11 @@ describe('describeActivity', () => {
       verb: 'created task',
       target: 'Write report',
     });
-    expect(describeActivity(buildActivity({ action: 'Deleted', entityType: 'User', summary: 'bob@example.com' }))).toEqual({
+    expect(
+      describeActivity(
+        buildActivity({ action: 'Deleted', entityType: 'User', summary: 'bob@example.com' }),
+      ),
+    ).toEqual({
       actor: 'jane@example.com',
       verb: 'deleted user',
       target: 'bob@example.com',
@@ -258,35 +296,75 @@ describe('describeActivity', () => {
   });
 
   it('describes a sign-in with the user as the subject', () => {
-    const entry = buildActivity({ action: 'SignedIn', entityType: 'User', summary: 'jane@example.com' });
+    const entry = buildActivity({
+      action: 'SignedIn',
+      entityType: 'User',
+      summary: 'jane@example.com',
+    });
 
-    expect(describeActivity(entry)).toEqual({ actor: 'jane@example.com', verb: 'signed in', target: null });
+    expect(describeActivity(entry)).toEqual({
+      actor: 'jane@example.com',
+      verb: 'signed in',
+      target: null,
+    });
   });
 
   it('describes a user created while nobody was signed in as a registration', () => {
-    const entry = buildActivity({ action: 'Created', entityType: 'User', summary: 'new@example.com', actorId: null, actorName: null });
+    const entry = buildActivity({
+      action: 'Created',
+      entityType: 'User',
+      summary: 'new@example.com',
+      actorId: null,
+      actorName: null,
+    });
 
-    expect(describeActivity(entry)).toEqual({ actor: 'new@example.com', verb: 'registered', target: null });
+    expect(describeActivity(entry)).toEqual({
+      actor: 'new@example.com',
+      verb: 'registered',
+      target: null,
+    });
   });
 
   it('describes someone changing their own account without repeating their address', () => {
-    const own = buildActivity({ action: 'Updated', entityType: 'User', entityId: 'user-1', actorId: 'user-1', summary: 'jane@example.com' });
-    const anonymous = buildActivity({ action: 'Updated', entityType: 'User', summary: 'new@example.com', actorId: null, actorName: null });
+    const own = buildActivity({
+      action: 'Updated',
+      entityType: 'User',
+      entityId: 'user-1',
+      actorId: 'user-1',
+      summary: 'jane@example.com',
+    });
+    const anonymous = buildActivity({
+      action: 'Updated',
+      entityType: 'User',
+      summary: 'new@example.com',
+      actorId: null,
+      actorName: null,
+    });
 
-    expect(describeActivity(own)).toEqual({ actor: 'jane@example.com', verb: 'updated their account', target: null });
+    expect(describeActivity(own)).toEqual({
+      actor: 'jane@example.com',
+      verb: 'updated their account',
+      target: null,
+    });
     expect(describeActivity(anonymous).actor).toBe('new@example.com');
   });
 
   it('still names the user when an administrator changes someone else', () => {
-    const entry = buildActivity({ action: 'Updated', entityType: 'User', entityId: 'user-2', actorId: 'user-1', summary: 'bob@example.com' });
+    const entry = buildActivity({
+      action: 'Updated',
+      entityType: 'User',
+      entityId: 'user-2',
+      actorId: 'user-1',
+      summary: 'bob@example.com',
+    });
 
     expect(describeActivity(entry).target).toBe('bob@example.com');
   });
 
   it('does not invent an actor for other anonymous changes', () => {
-    expect(describeActivity(buildActivity({ action: 'Created', actorId: null, actorName: null })).actor).toBe(
-      'Someone not signed in',
-    );
+    expect(
+      describeActivity(buildActivity({ action: 'Created', actorId: null, actorName: null })).actor,
+    ).toBe('Someone not signed in');
   });
 });
 
@@ -303,10 +381,17 @@ describe('activity log helpers', () => {
     expect(countryName('USA')).toBeNull();
   });
 
-  it.each(['127.0.0.1', '::1', '10.0.0.5', '172.16.4.1', '172.31.0.1', '192.168.1.20', '169.254.1.1', 'fe80::1', 'fd00::1'])(
-    'treats %s as a local address',
-    (address) => expect(isLocalAddress(address)).toBe(true),
-  );
+  it.each([
+    '127.0.0.1',
+    '::1',
+    '10.0.0.5',
+    '172.16.4.1',
+    '172.31.0.1',
+    '192.168.1.20',
+    '169.254.1.1',
+    'fe80::1',
+    'fd00::1',
+  ])('treats %s as a local address', (address) => expect(isLocalAddress(address)).toBe(true));
 
   it.each(['8.8.8.8', '172.32.0.1', '203.0.113.7', '2001:4860:4860::8888', '', null])(
     'does not treat %s as a local address',

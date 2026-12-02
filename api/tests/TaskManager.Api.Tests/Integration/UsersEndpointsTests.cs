@@ -1,12 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
-using TaskManager.Application.Auth;
-using TaskManager.Application.Tasks;
-using TaskManager.Application.Users;
+using TaskManager.Application.Features.Auth.Models;
+using TaskManager.Application.Features.Tasks.Models;
+using TaskManager.Application.Features.Users;
+using TaskManager.Application.Features.Users.Models;
 using TaskManager.Domain.Entities;
 using TaskManager.Domain.Enums;
 using TaskManager.Infrastructure.Persistence;

@@ -11,7 +11,9 @@ describe('TasksStore', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    TestBed.configureTestingModule({ providers: [TasksStore, { provide: TasksApi, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [TasksStore, { provide: TasksApi, useValue: api }],
+    });
     store = TestBed.inject(TasksStore);
   });
 
@@ -63,7 +65,12 @@ describe('TasksStore', () => {
     await loadWith(buildTask({ id: '1' }), buildTask({ id: '2' }));
     api.update.mockReturnValue(of(buildTask({ id: '1', title: 'Renamed', status: 'Completed' })));
 
-    await store.update('1', { title: 'Renamed', description: null, dueDate: null, status: 'Completed' });
+    await store.update('1', {
+      title: 'Renamed',
+      description: null,
+      dueDate: null,
+      status: 'Completed',
+    });
 
     expect(store.tasks().find((task) => task.id === '1')?.title).toBe('Renamed');
     expect(store.tasks()).toHaveLength(2);
@@ -97,6 +104,11 @@ describe('sortTasks', () => {
       buildTask({ id: 'sooner', dueDate: '2026-02-01' }),
     ]);
 
-    expect(sorted.map((task) => task.id)).toEqual(['sooner', 'later', 'undated-new', 'undated-old']);
+    expect(sorted.map((task) => task.id)).toEqual([
+      'sooner',
+      'later',
+      'undated-new',
+      'undated-old',
+    ]);
   });
 });

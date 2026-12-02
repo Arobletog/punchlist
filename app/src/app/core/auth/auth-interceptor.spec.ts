@@ -74,7 +74,24 @@ describe('authInterceptor', () => {
 
     expect(auth.logout).toHaveBeenCalled();
     expect(toasts.error).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/' } });
+  });
+
+  it('reacts once when several requests are refused at the same time', () => {
+    auth.logout.mockImplementation(() => auth.token.mockReturnValue(null));
+    http.get(`${environment.apiUrl}/tasks`).subscribe({ error: () => undefined });
+    http.get(`${environment.apiUrl}/users/me`).subscribe({ error: () => undefined });
+
+    backend
+      .expectOne(`${environment.apiUrl}/tasks`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    backend
+      .expectOne(`${environment.apiUrl}/users/me`)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+    expect(toasts.error).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it('treats a 401 from login as wrong credentials, not as an expired session', () => {
@@ -90,7 +107,9 @@ describe('authInterceptor', () => {
 
   it('passes other errors through untouched', () => {
     let status = 0;
-    http.get(`${environment.apiUrl}/tasks`).subscribe({ error: (error) => (status = error.status) });
+    http
+      .get(`${environment.apiUrl}/tasks`)
+      .subscribe({ error: (error) => (status = error.status) });
 
     backend
       .expectOne(`${environment.apiUrl}/tasks`)

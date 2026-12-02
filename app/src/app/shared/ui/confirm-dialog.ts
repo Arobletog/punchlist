@@ -12,10 +12,20 @@ import { Modal } from './modal';
         <p class="text-secondary mb-4">{{ message() }}</p>
 
         <div class="dialog-actions">
-          <button type="button" class="btn btn-light" [disabled]="busy()" (click)="cancelled.emit()">
+          <button
+            type="button"
+            class="btn btn-light"
+            [disabled]="busy()"
+            (click)="cancelled.emit()"
+          >
             Cancel
           </button>
-          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="confirmed.emit()">
+          <button
+            type="button"
+            class="btn btn-danger"
+            [disabled]="busy()"
+            (click)="confirmed.emit()"
+          >
             @if (busy()) {
               <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
             }

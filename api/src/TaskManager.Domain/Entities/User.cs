@@ -74,6 +74,12 @@ public sealed class User : AuditableEntity
         PasswordResetTokenExpiresAt = expiresAtUtc;
     }
 
+    /// <summary>True when the token is the pending one and has not expired.</summary>
+    public bool CanResetPasswordWith(string tokenHash, DateTime nowUtc) =>
+        PasswordResetTokenHash is not null
+        && PasswordResetTokenHash == tokenHash
+        && PasswordResetTokenExpiresAt > nowUtc;
+
     /// <summary>
     /// Sets a new password when the token matches the pending one and has not expired. The token
     /// works once. Whoever opens the link has shown they can read the mailbox, so the email
@@ -81,11 +87,7 @@ public sealed class User : AuditableEntity
     /// </summary>
     public bool ResetPassword(string tokenHash, string newPasswordHash, DateTime nowUtc)
     {
-        var matches = PasswordResetTokenHash is not null
-            && PasswordResetTokenHash == tokenHash
-            && PasswordResetTokenExpiresAt > nowUtc;
-
-        if (!matches)
+        if (!CanResetPasswordWith(tokenHash, nowUtc))
         {
             return false;
         }
@@ -112,6 +114,9 @@ public sealed class User : AuditableEntity
         Email = normalized;
         EmailConfirmedAt = null;
         ClearConfirmationToken();
+
+        // A reset link was sent to the old address. It must not open the account under the new one.
+        ClearPasswordResetToken();
 
         return true;
     }

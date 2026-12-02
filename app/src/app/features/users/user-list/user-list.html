@@ -47,7 +47,9 @@
   <div class="state-panel">
     <i class="bi bi-people state-panel__icon" aria-hidden="true"></i>
     <h2 class="h5">No users match your search</h2>
-    <button type="button" class="btn btn-outline-primary" (click)="search.set('')">Clear search</button>
+    <button type="button" class="btn btn-outline-primary" (click)="search.set('')">
+      Clear search
+    </button>
   </div>
 } @else {
   <!-- One list for every screen size: a table-like grid from the md breakpoint up, stacked cards below. -->
@@ -133,7 +135,9 @@
 @if (pendingDelete(); as user) {
   <app-confirm-dialog
     title="Delete user?"
-    [message]="user.fullName + ' (' + user.email + ') and all of their tasks will be permanently removed.'"
+    [message]="
+      user.fullName + ' (' + user.email + ') and all of their tasks will be permanently removed.'
+    "
     confirmLabel="Delete"
     [busy]="deleting()"
     (confirmed)="confirmDelete()"

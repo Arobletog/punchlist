@@ -5,7 +5,7 @@ still open before a job gets signed off, which is pretty much what a task list i
 
 - **API**: .NET 11, ASP.NET Core, EF Core, PostgreSQL, Clean Architecture
 - **Web app**: Angular 22, Bootstrap 5
-- **Tests**: 409 on the backend (xUnit), 269 on the frontend (Vitest)
+- **Tests**: 416 on the backend (xUnit), 277 on the frontend (Vitest)
 
 What it does:
 

@@ -9,7 +9,9 @@ describe('ActivityApi', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     api = TestBed.inject(ActivityApi);
     http = TestBed.inject(HttpTestingController);
   });
@@ -19,7 +21,9 @@ describe('ActivityApi', () => {
   it('asks for a page, leaving out filters that are not set', () => {
     api.list({ page: 2, pageSize: 20, action: null, entityType: null }).subscribe();
 
-    const request = http.expectOne((candidate) => candidate.url === `${environment.apiUrl}/activity-log`);
+    const request = http.expectOne(
+      (candidate) => candidate.url === `${environment.apiUrl}/activity-log`,
+    );
     expect(request.request.params.keys().sort()).toEqual(['page', 'pageSize']);
     expect(request.request.params.get('page')).toBe('2');
     expect(request.request.params.get('pageSize')).toBe('20');
@@ -29,7 +33,9 @@ describe('ActivityApi', () => {
   it('sends the filters that are set', () => {
     api.list({ page: 1, pageSize: 20, action: 'Deleted', entityType: 'User' }).subscribe();
 
-    const request = http.expectOne((candidate) => candidate.url === `${environment.apiUrl}/activity-log`);
+    const request = http.expectOne(
+      (candidate) => candidate.url === `${environment.apiUrl}/activity-log`,
+    );
     expect(request.request.params.get('action')).toBe('Deleted');
     expect(request.request.params.get('entityType')).toBe('User');
     request.flush({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 });

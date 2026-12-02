@@ -49,7 +49,9 @@ describe('Shell', () => {
   }
 
   function sections(): string[] {
-    return Array.from(element.querySelectorAll('.app-nav__section')).map((node) => node.textContent!.trim());
+    return Array.from(element.querySelectorAll('.app-nav__section')).map((node) =>
+      node.textContent!.trim(),
+    );
   }
 
   function toggle(): HTMLButtonElement {

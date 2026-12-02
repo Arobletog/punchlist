@@ -21,7 +21,9 @@ describe('UsersStore', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    TestBed.configureTestingModule({ providers: [UsersStore, { provide: UsersApi, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [UsersStore, { provide: UsersApi, useValue: api }],
+    });
     store = TestBed.inject(UsersStore);
   });
 
@@ -54,7 +56,12 @@ describe('UsersStore', () => {
     const mia = buildUser({ id: 'mia', fullName: 'Mia', email: 'mia@example.com' });
     api.create.mockReturnValue(of(mia));
 
-    const created = await store.create({ email: mia.email, fullName: 'Mia', password: 'Secret123', role: 'User' });
+    const created = await store.create({
+      email: mia.email,
+      fullName: 'Mia',
+      password: 'Secret123',
+      role: 'User',
+    });
 
     expect(created).toBe(mia);
     expect(store.users().map((user) => user.fullName)).toEqual(['Ann', 'Mia', 'Zoe']);
@@ -64,9 +71,17 @@ describe('UsersStore', () => {
     await loadWith(ann, zoe);
     api.update.mockReturnValue(of({ ...ann, fullName: 'Zzz Ann' }));
 
-    await store.update('ann', { email: ann.email, fullName: 'Zzz Ann', role: 'User', password: null });
+    await store.update('ann', {
+      email: ann.email,
+      fullName: 'Zzz Ann',
+      role: 'User',
+      password: null,
+    });
 
-    expect(api.update).toHaveBeenCalledWith('ann', expect.objectContaining({ fullName: 'Zzz Ann' }));
+    expect(api.update).toHaveBeenCalledWith(
+      'ann',
+      expect.objectContaining({ fullName: 'Zzz Ann' }),
+    );
     expect(store.users().map((user) => user.fullName)).toEqual(['Zoe', 'Zzz Ann']);
   });
 
@@ -113,7 +128,11 @@ describe('sortUsers', () => {
 
     const sorted = sortUsers(input);
 
-    expect(sorted.map((user) => user.email)).toEqual(['ann@example.com', 'sam.a@example.com', 'sam.b@example.com']);
+    expect(sorted.map((user) => user.email)).toEqual([
+      'ann@example.com',
+      'sam.a@example.com',
+      'sam.b@example.com',
+    ]);
     expect(input[0].email).toBe('sam.b@example.com');
   });
 });

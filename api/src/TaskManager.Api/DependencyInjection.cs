@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using TaskManager.Api.Infrastructure;
 using TaskManager.Application.Abstractions;
-using TaskManager.Application.Activity;
 using TaskManager.Infrastructure.Security;
 
 namespace TaskManager.Api;
@@ -80,6 +79,7 @@ public static class DependencyInjection
                     ValidIssuer = jwt.Issuer,
                     ValidAudience = jwt.Audience,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     RoleClaimType = JwtTokenGenerator.RoleClaimType,
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };

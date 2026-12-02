@@ -5,14 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TaskManager.Application.Abstractions;
-using TaskManager.Application.Activity;
-using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Activity;
 using TaskManager.Infrastructure.Email;
+using TaskManager.Infrastructure.Email.Interfaces;
 using TaskManager.Infrastructure.Persistence;
 using TaskManager.Infrastructure.Persistence.Repositories;
 using TaskManager.Infrastructure.Security;
 using TaskManager.Infrastructure.Storage;
+using TaskManager.Infrastructure.Storage.Interfaces;
 using TaskManager.Infrastructure.Time;
 
 namespace TaskManager.Infrastructure;
@@ -24,7 +24,10 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString(ConnectionStringName)));
+            options.UseNpgsql(
+                configuration.GetConnectionString(ConnectionStringName)
+                ?? throw new InvalidOperationException(
+                    $"The connection string '{ConnectionStringName}' is not configured.")));
 
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

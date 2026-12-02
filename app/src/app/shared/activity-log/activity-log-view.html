@@ -9,7 +9,9 @@
     >
       <option value="" [selected]="filter().action === null">All actions</option>
       @for (option of actions; track option) {
-        <option [value]="option" [selected]="filter().action === option">{{ actionLabels[option] }}</option>
+        <option [value]="option" [selected]="filter().action === option">
+          {{ actionLabels[option] }}
+        </option>
       }
     </select>
 
@@ -23,7 +25,9 @@
       >
         <option value="" [selected]="filter().entityType === null">All records</option>
         @for (option of entityTypes(); track option) {
-          <option [value]="option" [selected]="filter().entityType === option">{{ option }}s</option>
+          <option [value]="option" [selected]="filter().entityType === option">
+            {{ option }}s
+          </option>
         }
       </select>
     }
@@ -35,7 +39,12 @@
         {{ totalCount() }} {{ totalCount() === 1 ? 'entry' : 'entries' }}
       }
     </span>
-    <button type="button" class="btn btn-outline-primary btn-sm" [disabled]="loading()" (click)="refresh.emit()">
+    <button
+      type="button"
+      class="btn btn-outline-primary btn-sm"
+      [disabled]="loading()"
+      (click)="refresh.emit()"
+    >
       <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
       Refresh
     </button>
@@ -47,7 +56,9 @@
     <i class="bi bi-wifi-off al-state__icon text-danger" aria-hidden="true"></i>
     <h2 class="h5">We couldn't load the activity log</h2>
     <p class="text-secondary">{{ message }}</p>
-    <button type="button" class="btn btn-outline-primary" (click)="refresh.emit()">Try again</button>
+    <button type="button" class="btn btn-outline-primary" (click)="refresh.emit()">
+      Try again
+    </button>
   </div>
 } @else if (entries() === null) {
   <div class="al-state" role="status">
@@ -59,7 +70,9 @@
     <i class="bi bi-clock-history al-state__icon" aria-hidden="true"></i>
     @if (hasFilters()) {
       <h2 class="h5">Nothing matches these filters</h2>
-      <button type="button" class="btn btn-outline-primary" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="btn btn-outline-primary" (click)="clearFilters()">
+        Clear filters
+      </button>
     } @else {
       <h2 class="h5">No activity yet</h2>
       <p class="text-secondary mb-0">What people do will appear here.</p>
@@ -90,7 +103,14 @@
 
             <span class="al-where">
               @if (row.country; as country) {
-                <img class="al-flag" [src]="row.flag" alt="" width="20" height="15" loading="lazy" />
+                <img
+                  class="al-flag"
+                  [src]="row.flag"
+                  alt=""
+                  width="20"
+                  height="15"
+                  loading="lazy"
+                />
                 <span class="al-where__country">{{ country }}</span>
               } @else if (row.local) {
                 <i class="bi bi-hdd-network" aria-hidden="true"></i>
@@ -113,7 +133,9 @@
 
             <time class="al-when" [attr.datetime]="row.entry.occurredAt">
               <span>{{ row.ago }}</span>
-              <span class="al-when__exact">{{ row.entry.occurredAt | date: 'MMM d, y, h:mm a' }}</span>
+              <span class="al-when__exact">{{
+                row.entry.occurredAt | date: 'MMM d, y, h:mm a'
+              }}</span>
             </time>
 
             <i class="bi bi-chevron-down al-chevron" aria-hidden="true"></i>
@@ -150,7 +172,14 @@
               <dt>Country</dt>
               <dd>
                 @if (row.country; as country) {
-                  <img class="al-flag" [src]="row.flag" alt="" width="20" height="15" loading="lazy" />
+                  <img
+                    class="al-flag"
+                    [src]="row.flag"
+                    alt=""
+                    width="20"
+                    height="15"
+                    loading="lazy"
+                  />
                   {{ country }} ({{ row.entry.countryCode }})
                 } @else {
                   {{ row.local ? 'Local network' : 'Unknown' }}

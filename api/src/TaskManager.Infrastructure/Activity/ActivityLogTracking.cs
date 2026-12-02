@@ -29,8 +29,3 @@ public sealed class ActivityLogTracking
 
     internal TrackedEntity? Find(Type entityType) => _tracked.GetValueOrDefault(entityType);
 }
-
-internal sealed record TrackedEntity(
-    string Name,
-    Func<object, string> Label,
-    IReadOnlyList<(string Property, string Label)> Fields);

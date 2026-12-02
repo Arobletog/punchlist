@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Extensions.Options;
 using TaskManager.Application.Abstractions;
 using TaskManager.Domain.Entities;
+using TaskManager.Infrastructure.Email.Interfaces;
 
 namespace TaskManager.Infrastructure.Email;
 

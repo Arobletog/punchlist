@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
@@ -13,10 +12,8 @@ namespace TaskManager.Infrastructure.Tests.Security;
 
 public class JwtTokenGeneratorTests
 {
-    // Truncated to whole seconds because JWT timestamps have second precision.
-    private static readonly DateTime Now = new(
-        DateTime.UtcNow.Year, DateTime.UtcNow.Month, DateTime.UtcNow.Day,
-        DateTime.UtcNow.Hour, DateTime.UtcNow.Minute, 0, DateTimeKind.Utc);
+    // Real time, because the token's lifetime is validated. Whole seconds, because that is all a JWT keeps.
+    private static readonly DateTime Now = TruncateToSeconds(DateTime.UtcNow);
 
     private static readonly JwtOptions Options = new()
     {
@@ -96,4 +93,7 @@ public class JwtTokenGeneratorTests
         ValidAudience = Options.Audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey))
     };
+
+    private static DateTime TruncateToSeconds(DateTime value) =>
+        new(value.Ticks - value.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
 }

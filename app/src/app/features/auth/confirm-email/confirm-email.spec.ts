@@ -55,7 +55,9 @@ describe('ConfirmEmail', () => {
 
     await open({ userId: 'user-1', token: 'token-123' });
 
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Confirming your email');
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      'Confirming your email',
+    );
   });
 
   it('sends a signed-in user back to the app rather than to the login page', async () => {
@@ -73,7 +75,9 @@ describe('ConfirmEmail', () => {
     await open({ userId: 'user-1', token: 'expired' });
 
     expect(element.querySelector('h1')?.textContent).toBe("We couldn't confirm your email");
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain('invalid or has expired');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'invalid or has expired',
+    );
   });
 
   it('does not call the API for a link without its parameters', async () => {
@@ -95,7 +99,9 @@ describe('ConfirmEmail', () => {
     await fixture.whenStable();
 
     expect(auth.resendConfirmation).toHaveBeenCalledWith('jane@example.com');
-    expect(element.querySelector('.alert-success')?.textContent).toContain('a new link is on its way');
+    expect(element.querySelector('.alert-success')?.textContent).toContain(
+      'a new link is on its way',
+    );
   });
 
   it('does not ask for a new link without a valid email', async () => {

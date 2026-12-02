@@ -44,7 +44,9 @@ describe('TaskList', () => {
   }
 
   function titles(): string[] {
-    return Array.from(element.querySelectorAll('.task-title')).map((node) => node.textContent!.trim());
+    return Array.from(element.querySelectorAll('.task-title')).map((node) =>
+      node.textContent!.trim(),
+    );
   }
 
   function button(label: string): HTMLButtonElement {
@@ -102,7 +104,10 @@ describe('TaskList', () => {
   });
 
   it('filters by search text and can clear the filters', async () => {
-    await render([buildTask({ id: '1', title: 'Write report' }), buildTask({ id: '2', title: 'Call Bob' })]);
+    await render([
+      buildTask({ id: '1', title: 'Write report' }),
+      buildTask({ id: '2', title: 'Call Bob' }),
+    ]);
     const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
 
     search.value = 'zzz';
@@ -126,7 +131,11 @@ describe('TaskList', () => {
     element.querySelector('dialog form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
 
-    expect(api.create).toHaveBeenCalledWith({ title: 'Brand new', description: null, dueDate: null });
+    expect(api.create).toHaveBeenCalledWith({
+      title: 'Brand new',
+      description: null,
+      dueDate: null,
+    });
     expect(titles()).toEqual(['Brand new']);
     expect(element.querySelector('dialog')).toBeNull();
     expect(toasts.success).toHaveBeenCalledWith('Task created.');
@@ -135,7 +144,9 @@ describe('TaskList', () => {
   it('keeps the dialog open and shows the problem when saving fails', async () => {
     await render([]);
     api.create.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 400, error: { title: 'Validation failed.' } })),
+      throwError(
+        () => new HttpErrorResponse({ status: 400, error: { title: 'Validation failed.' } }),
+      ),
     );
 
     await click(button('New task'));

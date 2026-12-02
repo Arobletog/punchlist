@@ -14,7 +14,9 @@ describe('AuthService', () => {
   let http: HttpTestingController;
 
   function createService(): AuthService {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
 
     return TestBed.inject(AuthService);
@@ -106,14 +108,20 @@ describe('AuthService', () => {
     const request = http.expectOne(`${environment.apiUrl}/auth/reset-password`);
     request.flush(null);
 
-    expect(request.request.body).toEqual({ userId: 'user-1', token: 'token-123', newPassword: 'NewSecret9' });
+    expect(request.request.body).toEqual({
+      userId: 'user-1',
+      token: 'token-123',
+      newPassword: 'NewSecret9',
+    });
     expect(service.isAuthenticated()).toBe(false);
   });
 
   it('stays signed out when login fails', () => {
     const service = createService();
 
-    service.login({ email: 'jane@example.com', password: 'wrong' }).subscribe({ error: () => undefined });
+    service
+      .login({ email: 'jane@example.com', password: 'wrong' })
+      .subscribe({ error: () => undefined });
     http
       .expectOne(`${environment.apiUrl}/auth/login`)
       .flush({ title: 'Invalid email or password.' }, { status: 401, statusText: 'Unauthorized' });
@@ -189,7 +197,12 @@ describe('AuthService', () => {
 
       service.logout();
 
-      const expected = { id: 'user-1', email: 'jane@example.com', fullName: 'Jane Doe', photoVersion: 'v1' };
+      const expected = {
+        id: 'user-1',
+        email: 'jane@example.com',
+        fullName: 'Jane Doe',
+        photoVersion: 'v1',
+      };
       expect(service.rememberedUser()).toEqual(expected);
       expect(JSON.parse(localStorage.getItem(REMEMBERED_USER_STORAGE_KEY)!)).toEqual(expected);
     });
@@ -202,7 +215,12 @@ describe('AuthService', () => {
     });
 
     it('is restored on the next visit', () => {
-      const remembered = { id: 'user-1', email: 'jane@example.com', fullName: 'Jane Doe', photoVersion: null };
+      const remembered = {
+        id: 'user-1',
+        email: 'jane@example.com',
+        fullName: 'Jane Doe',
+        photoVersion: null,
+      };
       localStorage.setItem(REMEMBERED_USER_STORAGE_KEY, JSON.stringify(remembered));
 
       expect(createService().rememberedUser()).toEqual(remembered);

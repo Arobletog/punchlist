@@ -11,7 +11,9 @@ describe('UsersApi', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     api = TestBed.inject(UsersApi);
     http = TestBed.inject(HttpTestingController);
   });
@@ -51,13 +53,23 @@ describe('UsersApi', () => {
     api.list().subscribe();
     expect(http.expectOne(url).request.method).toBe('GET');
 
-    const create = { email: 'john@example.com', fullName: 'John Roe', password: 'Secret123', role: 'User' as const };
+    const create = {
+      email: 'john@example.com',
+      fullName: 'John Roe',
+      password: 'Secret123',
+      role: 'User' as const,
+    };
     api.create(create).subscribe();
     const created = http.expectOne(url);
     expect(created.request.method).toBe('POST');
     expect(created.request.body).toEqual(create);
 
-    const update = { email: 'john@example.com', fullName: 'John Smith', role: 'Admin' as const, password: null };
+    const update = {
+      email: 'john@example.com',
+      fullName: 'John Smith',
+      role: 'Admin' as const,
+      password: null,
+    };
     api.update('user-2', update).subscribe();
     const updated = http.expectOne(`${url}/user-2`);
     expect(updated.request.method).toBe('PUT');

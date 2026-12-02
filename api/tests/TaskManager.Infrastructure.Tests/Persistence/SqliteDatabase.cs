@@ -1,7 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Application.Abstractions;
-using TaskManager.Application.Activity;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Activity;
 using TaskManager.Infrastructure.Persistence;

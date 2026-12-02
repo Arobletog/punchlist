@@ -74,7 +74,11 @@ describe('Register', () => {
   it('shows the API message when the email is already registered', async () => {
     auth.register.mockReturnValue(
       throwError(
-        () => new HttpErrorResponse({ status: 409, error: { title: 'An account with this email already exists.' } }),
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { title: 'An account with this email already exists.' },
+          }),
       ),
     );
 
@@ -91,13 +95,18 @@ describe('Register', () => {
         () =>
           new HttpErrorResponse({
             status: 400,
-            error: { title: 'One or more validation errors occurred.', errors: { Email: ['Email is not valid.'] } },
+            error: {
+              title: 'One or more validation errors occurred.',
+              errors: { Email: ['Email is not valid.'] },
+            },
           }),
       ),
     );
 
     await fillAndSubmit();
 
-    expect(element.querySelector('#email + .invalid-feedback')?.textContent).toBe('Email is not valid.');
+    expect(element.querySelector('#email + .invalid-feedback')?.textContent).toBe(
+      'Email is not valid.',
+    );
   });
 });

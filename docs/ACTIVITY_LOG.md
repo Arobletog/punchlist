@@ -84,7 +84,7 @@ The pieces, by layer:
 | Layer | Files |
 |---|---|
 | Domain | `ActivityLogEntry`, `ActivityClient`, `ActivityAction` |
-| Application | `Activity/` (`ClientInfo`, `IRequestContext`, `IIpCountryLookup`, `UserAgentParser`, `ActivityLogService`) and `IActivityLogRepository` |
+| Application | `Features/Activity/` (`ActivityLogService`, `UserAgentParser`, and its `Interfaces/`, `Models/`, `Validators/`) and, in `Abstractions/`, `IRequestContext`, `IIpCountryLookup`, `IActivityLogRepository` |
 | Infrastructure | `Activity/` (`ActivityLogTracking`, `ActivityRecorder`, `CountryLookup`), `ActivityLogRepository`, `ActivityLogEntryConfiguration` |
 | Api | `HttpRequestContext`, `ActivityLogController`, the forwarded-headers set-up |
 

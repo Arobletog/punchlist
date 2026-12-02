@@ -11,7 +11,13 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   template: `
     <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
       <rect x="4" y="9" width="18" height="18" rx="2.5" stroke="currentColor" stroke-width="2.5" />
-      <path class="logo__tick" d="M9.5 17.5l4.6 5.1L28 5.5" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+      <path
+        class="logo__tick"
+        d="M9.5 17.5l4.6 5.1L28 5.5"
+        stroke-width="3.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
     </svg>
   `,
 })

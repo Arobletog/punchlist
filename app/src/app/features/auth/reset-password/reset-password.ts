@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth-service';
 import { toApiError } from '../../../core/http/api-error';
@@ -27,6 +33,9 @@ export class ResetPassword {
 
   /** A link that cannot work: opened without its parameters, or refused by the API. */
   protected readonly linkProblem = signal<string | null>(null);
+
+  /** Anything else that went wrong (no connection, a server error): the link may still be fine. */
+  protected readonly errorMessage = signal<string | null>(null);
   protected readonly incomplete = computed(() => !this.userId() || !this.token());
 
   protected readonly form = inject(FormBuilder).nonNullable.group(
@@ -43,19 +52,29 @@ export class ResetPassword {
       return;
     }
 
-    this.submitting.set(true);
-    this.linkProblem.set(null);
+    const userId = this.userId();
+    const token = this.token();
 
-    this.auth.resetPassword(this.userId()!, this.token()!, this.form.getRawValue().newPassword).subscribe({
+    if (!userId || !token) {
+      return;
+    }
+
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+
+    this.auth.resetPassword(userId, token, this.form.getRawValue().newPassword).subscribe({
       next: () => this.done.set(true),
       error: (error: unknown) => {
         const apiError = toApiError(error);
 
-        // A problem with the password goes under the field; anything else is about the link itself.
+        // A problem with the password goes under the field, a refused link replaces the form, and
+        // anything else is shown above the form so the user can simply try again.
         if (apiError.fieldErrors['newPassword']) {
           this.form.controls.newPassword.setErrors({ server: apiError.fieldErrors['newPassword'] });
+        } else if (apiError.fieldErrors['token']) {
+          this.linkProblem.set(apiError.fieldErrors['token']);
         } else {
-          this.linkProblem.set(apiError.fieldErrors['token'] ?? apiError.message);
+          this.errorMessage.set(apiError.message);
         }
 
         this.submitting.set(false);

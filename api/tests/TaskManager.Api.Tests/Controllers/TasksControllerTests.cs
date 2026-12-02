@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using Shouldly;
 using TaskManager.Api.Controllers;
-using TaskManager.Application.Common;
-using TaskManager.Application.Tasks;
+using TaskManager.Application.Features.Tasks.Interfaces;
+using TaskManager.Application.Features.Tasks.Models;
 using TaskManager.Domain.Enums;
 
 namespace TaskManager.Api.Tests.Controllers;
@@ -31,24 +31,13 @@ public class TasksControllerTests
     }
 
     [Fact]
-    public async Task Get_WhenTaskExists_ReturnsOk()
+    public async Task Get_ReturnsOkWithTheTask()
     {
         _service.GetAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(Task);
 
         var result = await _sut.Get(Task.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(Task);
-    }
-
-    [Fact]
-    public async Task Get_WhenTaskIsMissing_ReturnsNotFoundProblem()
-    {
-        _service.GetAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(TaskErrors.NotFound);
-
-        var result = await _sut.Get(Task.Id, TestContext.Current.CancellationToken);
-
-        var problem = ShouldBeProblem(result, StatusCodes.Status404NotFound);
-        problem.Extensions["code"].ShouldBe("task.not_found");
     }
 
     [Fact]
@@ -66,20 +55,7 @@ public class TasksControllerTests
     }
 
     [Fact]
-    public async Task Create_WithInvalidRequest_ReturnsValidationProblemWithFieldErrors()
-    {
-        var request = new CreateTaskRequest("", null, null);
-        var errors = new Dictionary<string, string[]> { ["Title"] = ["'Title' must not be empty."] };
-        _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(Error.Validation(errors));
-
-        var result = await _sut.Create(request, TestContext.Current.CancellationToken);
-
-        var problem = ShouldBeProblem(result, StatusCodes.Status400BadRequest);
-        problem.ShouldBeOfType<ValidationProblemDetails>().Errors.ShouldContainKey("Title");
-    }
-
-    [Fact]
-    public async Task Update_WhenTaskExists_ReturnsOkWithUpdatedTask()
+    public async Task Update_ReturnsOkWithTheUpdatedTask()
     {
         var request = new UpdateTaskRequest("Write report", null, TaskItemStatus.Completed, null);
         _service.UpdateAsync(Task.Id, request, Arg.Any<CancellationToken>()).Returns(Task);
@@ -90,43 +66,11 @@ public class TasksControllerTests
     }
 
     [Fact]
-    public async Task Update_WhenTaskIsMissing_ReturnsNotFoundProblem()
+    public async Task Delete_ReturnsNoContent()
     {
-        var request = new UpdateTaskRequest("Write report", null, TaskItemStatus.Completed, null);
-        _service.UpdateAsync(Task.Id, request, Arg.Any<CancellationToken>()).Returns(TaskErrors.NotFound);
-
-        var result = await _sut.Update(Task.Id, request, TestContext.Current.CancellationToken);
-
-        ShouldBeProblem(result, StatusCodes.Status404NotFound);
-    }
-
-    [Fact]
-    public async Task Delete_WhenTaskExists_ReturnsNoContent()
-    {
-        _service.DeleteAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(Result.Success());
-
         var result = await _sut.Delete(Task.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
-    }
-
-    [Fact]
-    public async Task Delete_WhenTaskIsMissing_ReturnsNotFoundProblem()
-    {
-        _service.DeleteAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(Result.Failure(TaskErrors.NotFound));
-
-        var result = await _sut.Delete(Task.Id, TestContext.Current.CancellationToken);
-
-        ShouldBeProblem(result, StatusCodes.Status404NotFound);
-    }
-
-    private static ProblemDetails ShouldBeProblem(IActionResult result, int expectedStatusCode)
-    {
-        var objectResult = result.ShouldBeOfType<ObjectResult>();
-        objectResult.StatusCode.ShouldBe(expectedStatusCode);
-
-        var problem = objectResult.Value.ShouldBeAssignableTo<ProblemDetails>()!;
-        problem.Status.ShouldBe(expectedStatusCode);
-        return problem;
+        await _service.Received(1).DeleteAsync(Task.Id, Arg.Any<CancellationToken>());
     }
 }

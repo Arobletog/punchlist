@@ -19,6 +19,9 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
+// Gives the responses that never reach a controller (401, 403, unknown routes) the same problem body.
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -38,7 +41,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 // Exposed so the integration tests can host the API in memory.
 public partial class Program;

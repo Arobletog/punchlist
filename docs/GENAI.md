@@ -57,23 +57,16 @@ Why it is written this way:
 
 ## 2. Sample of the output
 
-The use case for updating a task (`api/src/TaskManager.Application/Tasks/TaskService.cs`):
+The use case for updating a task
+(`api/src/TaskManager.Application/Features/Tasks/TaskService.cs`):
 
 ```csharp
-public async Task<Result<TaskDto>> UpdateAsync(
+public async Task<TaskDto> UpdateAsync(
     Guid id, UpdateTaskRequest request, CancellationToken cancellationToken)
 {
-    if (await updateValidator.ValidateRequestAsync(request, cancellationToken) is { } validationError)
-    {
-        return validationError;
-    }
+    await updateValidator.EnsureValidAsync(request, cancellationToken);
 
-    var task = await FindOwnedTaskAsync(id, cancellationToken);
-
-    if (task is null)
-    {
-        return TaskErrors.NotFound;
-    }
+    var task = await GetOwnedTaskAsync(id, cancellationToken);
 
     task.UpdateDetails(request.Title, request.Description, request.DueDate);
     task.ChangeStatus(request.Status);
@@ -83,24 +76,24 @@ public async Task<Result<TaskDto>> UpdateAsync(
     return TaskDto.FromEntity(task);
 }
 
-private async Task<TaskItem?> FindOwnedTaskAsync(Guid id, CancellationToken cancellationToken)
+/// <summary>A missing task and somebody else's task get the same answer.</summary>
+private async Task<TaskItem> GetOwnedTaskAsync(Guid id, CancellationToken cancellationToken)
 {
     var task = await tasks.GetByIdAsync(id, cancellationToken);
 
-    return task is not null && task.IsOwnedBy(currentUser.UserId) ? task : null;
+    return task is not null && task.IsOwnedBy(currentUser.UserId)
+        ? task
+        : throw TaskErrors.NotFound();
 }
 ```
 
-And its controller action (`api/src/TaskManager.Api/Controllers/TasksController.cs`):
+And its controller action (`api/src/TaskManager.Api/Controllers/TasksController.cs`). A failed use
+case throws, and one exception handler turns that into the 400 or 404:
 
 ```csharp
 [HttpPut("{id:guid}")]
-public async Task<IActionResult> Update(Guid id, UpdateTaskRequest request, CancellationToken cancellationToken)
-{
-    var result = await taskService.UpdateAsync(id, request, cancellationToken);
-
-    return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
-}
+public async Task<IActionResult> Update(Guid id, UpdateTaskRequest request, CancellationToken cancellationToken) =>
+    Ok(await taskService.UpdateAsync(id, request, cancellationToken));
 ```
 
 ## 3. How I validated it
@@ -109,7 +102,7 @@ I treat generated code like a pull request from a fast colleague I have not work
 Nothing is accepted because it looks right.
 
 1. **Zero warnings.** Warnings are findings, not noise.
-2. **Run the tests, and read them.** 409 backend and 269 frontend tests pass, but that only means
+2. **Run the tests, and read them.** 416 backend and 277 frontend tests pass, but that only means
    something if each rule in the prompt has a test that fails when the rule is removed.
 3. **Check the architecture mechanically.** `Domain` references nothing. `Application` references
    only `Domain`.

@@ -73,6 +73,23 @@ flowchart TB
 | **Infrastructure** | The implementations of those interfaces. | Application |
 | **Api** | Thin controllers and `Program.cs`, which wires it all together. | Application |
 
+The Application project is organised by feature, with one type per file:
+
+```text
+Application/
+  Abstractions/     what the application needs from outside: repositories, email, storage, the clock
+  Exceptions/       the expected failures: NotFound, Conflict, Forbidden, Unauthorized, BadRequest, Validation
+  Features/
+    Tasks/          TaskService, TaskErrors
+      Interfaces/   ITaskService
+      Models/       CreateTaskRequest, UpdateTaskRequest, TaskDto
+      Validators/   FluentValidation validators, one per request
+    Auth/  Users/  Activity/      same shape
+```
+
+Interfaces are never in the same file as the class that implements them. The implementations are in
+the feature folder (`TaskService`) or in Infrastructure (`TaskRepository`).
+
 The interfaces Application defines, and what implements them:
 
 | Interface | Implementation |
@@ -107,14 +124,31 @@ sequenceDiagram
     S->>D: SaveChangesAsync()
     Note over D: stamps modified_at / modified_by<br/>adds an activity log row
     D->>DB: one transaction
-    S-->>C: Result
+    S-->>C: TaskDto, or throws
     C-->>A: 200 + JSON
 ```
 
-- **Expected failures are values.** Services return `Result<T>`. "Not found", "email taken" and
-  validation errors are mapped to status codes in one place. Exceptions are for real bugs.
+- **A failed use case throws.** The service throws one of the exceptions in `Application/Exceptions`,
+  and `GlobalExceptionHandler` in the Api turns it into the response. Controllers only describe the
+  successful path.
+- **Validation is FluentValidation**, one validator per request, run by the service before anything
+  else. A failure becomes a `ValidationException` with the messages grouped by field.
 - **Ownership is a business rule**, checked in the service. Someone else's task is reported as 404,
   not 403, so ids cannot be probed.
+
+| Exception | Status | Example |
+|---|---|---|
+| `ValidationException` | 400, with messages per field | Empty title, weak password |
+| `BadRequestException` | 400 | A request that cannot be processed as sent |
+| `UnauthorizedException` | 401 | Wrong email or password |
+| `ForbiddenException` | 403 | Email not confirmed yet, not an administrator |
+| `NotFoundException` | 404 | No such task, or not yours |
+| `ConflictException` | 409 | Email already registered, deleting your own account |
+| a database unique or concurrency failure | 409 | Two requests racing for the same email or the same row |
+| anything else | 500, logged, no details sent | A bug |
+
+Every response also carries a stable `code` (`task.not_found`, `auth.email_not_confirmed`), which is
+what the web app reacts to.
 
 ## Accounts: sign-up, confirmation, forgotten passwords
 

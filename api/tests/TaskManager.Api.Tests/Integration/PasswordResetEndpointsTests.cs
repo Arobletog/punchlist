@@ -1,7 +1,6 @@
 using System.Net;
-using System.Net.Http.Json;
 using Shouldly;
-using TaskManager.Application.Auth;
+using TaskManager.Application.Features.Auth.Models;
 
 namespace TaskManager.Api.Tests.Integration;
 

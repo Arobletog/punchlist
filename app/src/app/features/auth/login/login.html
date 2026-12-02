@@ -20,7 +20,9 @@
     <div class="identity-chip mb-4">
       <app-avatar [name]="form.controls.email.value" size="sm" decorative />
       <span class="identity-chip__email">{{ form.controls.email.value }}</span>
-      <button type="button" class="btn btn-link btn-sm p-0" (click)="useAnotherAccount()">Change</button>
+      <button type="button" class="btn btn-link btn-sm p-0" (click)="useAnotherAccount()">
+        Change
+      </button>
     </div>
   }
 
@@ -107,7 +109,10 @@
 
         <div class="mb-4">
           <label for="password" class="form-label">Password</label>
-          <div class="input-icon input-icon--action" [class.is-invalid]="controlError(form.controls.password, 'Password')">
+          <div
+            class="input-icon input-icon--action"
+            [class.is-invalid]="controlError(form.controls.password, 'Password')"
+          >
             <i class="bi bi-lock input-icon__icon" aria-hidden="true"></i>
             <input
               id="password"
@@ -124,7 +129,12 @@
               [attr.aria-pressed]="passwordVisible()"
               (click)="passwordVisible.set(!passwordVisible())"
             >
-              <i class="bi" [class.bi-eye]="!passwordVisible()" [class.bi-eye-slash]="passwordVisible()" aria-hidden="true"></i>
+              <i
+                class="bi"
+                [class.bi-eye]="!passwordVisible()"
+                [class.bi-eye-slash]="passwordVisible()"
+                aria-hidden="true"
+              ></i>
             </button>
           </div>
           @if (controlError(form.controls.password, 'Password'); as error) {
@@ -150,7 +160,12 @@
       <div class="fw-semibold">Just exploring?</div>
       <div class="text-secondary text-break">{{ demo.email }} · {{ demo.password }}</div>
     </div>
-    <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="submitting()" (click)="useDemoAccount()">
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-primary"
+      [disabled]="submitting()"
+      (click)="useDemoAccount()"
+    >
       Use demo account
     </button>
   </div>

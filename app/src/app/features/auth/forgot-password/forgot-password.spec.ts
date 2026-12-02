@@ -19,7 +19,9 @@ describe('ForgotPassword', () => {
   });
 
   async function render(): Promise<void> {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+    });
     fixture = TestBed.createComponent(ForgotPassword);
     element = fixture.nativeElement;
     await fixture.whenStable();
@@ -63,15 +65,24 @@ describe('ForgotPassword', () => {
     await submit('not-an-email');
 
     expect(auth.forgotPassword).not.toHaveBeenCalled();
-    expect(element.querySelector('.invalid-feedback')?.textContent).toBe('Enter a valid email address.');
+    expect(element.querySelector('.invalid-feedback')?.textContent).toBe(
+      'Enter a valid email address.',
+    );
   });
 
   it('starts with the email of whoever signed in here last', async () => {
-    rememberedUser.set({ id: 'user-1', email: 'jane@example.com', fullName: 'Jane Doe', photoVersion: null });
+    rememberedUser.set({
+      id: 'user-1',
+      email: 'jane@example.com',
+      fullName: 'Jane Doe',
+      photoVersion: null,
+    });
 
     await render();
 
-    expect(element.querySelector<HTMLInputElement>('#forgot-email')!.value).toBe('jane@example.com');
+    expect(element.querySelector<HTMLInputElement>('#forgot-email')!.value).toBe(
+      'jane@example.com',
+    );
   });
 
   it('shows the problem and lets the user try again when the request fails', async () => {
