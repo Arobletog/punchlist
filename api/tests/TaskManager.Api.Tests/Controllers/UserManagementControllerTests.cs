@@ -36,7 +36,7 @@ public class UserManagementControllerTests
         _service.ListAsync(Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<UserDto>>.Success([User]));
 
-        var result = await _sut.List(CancellationToken.None);
+        var result = await _sut.List(TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value
             .ShouldBeAssignableTo<IReadOnlyList<UserDto>>()!.ShouldHaveSingleItem().ShouldBe(User);
@@ -48,7 +48,7 @@ public class UserManagementControllerTests
         _service.ListAsync(Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<UserDto>>.Failure(UserErrors.AdminRequired));
 
-        var result = await _sut.List(CancellationToken.None);
+        var result = await _sut.List(TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
@@ -60,8 +60,8 @@ public class UserManagementControllerTests
         _service.GetAsync(User.Id, Arg.Any<CancellationToken>()).Returns(User);
         _service.GetAsync(missing, Arg.Any<CancellationToken>()).Returns(UserErrors.NotFound);
 
-        (await _sut.Get(User.Id, CancellationToken.None)).ShouldBeOfType<OkObjectResult>().Value.ShouldBe(User);
-        (await _sut.Get(missing, CancellationToken.None))
+        (await _sut.Get(User.Id, TestContext.Current.CancellationToken)).ShouldBeOfType<OkObjectResult>().Value.ShouldBe(User);
+        (await _sut.Get(missing, TestContext.Current.CancellationToken))
             .ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status404NotFound);
     }
 
@@ -71,7 +71,7 @@ public class UserManagementControllerTests
         var request = new CreateUserRequest("john@example.com", "John Roe", "Secret123", UserRole.User);
         _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(User);
 
-        var result = await _sut.Create(request, CancellationToken.None);
+        var result = await _sut.Create(request, TestContext.Current.CancellationToken);
 
         var created = result.ShouldBeOfType<CreatedAtActionResult>();
         created.ActionName.ShouldBe(nameof(UserManagementController.Get));
@@ -85,7 +85,7 @@ public class UserManagementControllerTests
         var request = new CreateUserRequest("john@example.com", "John Roe", "Secret123", UserRole.User);
         _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(UserErrors.EmailTaken);
 
-        var result = await _sut.Create(request, CancellationToken.None);
+        var result = await _sut.Create(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status409Conflict);
     }
@@ -97,7 +97,7 @@ public class UserManagementControllerTests
         var updated = User with { FullName = "John Smith", Role = UserRole.Admin };
         _service.UpdateAsync(User.Id, request, Arg.Any<CancellationToken>()).Returns(updated);
 
-        var result = await _sut.Update(User.Id, request, CancellationToken.None);
+        var result = await _sut.Update(User.Id, request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(updated);
     }
@@ -108,7 +108,7 @@ public class UserManagementControllerTests
         var request = new UpdateUserRequest("john@example.com", "John Roe", UserRole.User, null);
         _service.UpdateAsync(User.Id, request, Arg.Any<CancellationToken>()).Returns(UserErrors.CannotChangeOwnRole);
 
-        var result = await _sut.Update(User.Id, request, CancellationToken.None);
+        var result = await _sut.Update(User.Id, request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status409Conflict);
     }
@@ -118,7 +118,7 @@ public class UserManagementControllerTests
     {
         _service.DeleteAsync(User.Id, Arg.Any<CancellationToken>()).Returns(Result.Success());
 
-        var result = await _sut.Delete(User.Id, CancellationToken.None);
+        var result = await _sut.Delete(User.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
     }
@@ -129,7 +129,7 @@ public class UserManagementControllerTests
         _service.DeleteAsync(User.Id, Arg.Any<CancellationToken>())
             .Returns(Result.Failure(UserErrors.CannotDeleteSelf));
 
-        var result = await _sut.Delete(User.Id, CancellationToken.None);
+        var result = await _sut.Delete(User.Id, TestContext.Current.CancellationToken);
 
         var problem = result.ShouldBeOfType<ObjectResult>();
         problem.StatusCode.ShouldBe(StatusCodes.Status409Conflict);

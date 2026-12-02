@@ -1,14 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
 using TaskManager.Domain.Common;
 using TaskManager.Domain.Entities;
+using TaskManager.Infrastructure.Activity;
 
 namespace TaskManager.Infrastructure.Persistence;
 
 public sealed class AppDbContext(
     DbContextOptions<AppDbContext> options,
     IDateTimeProvider clock,
-    ICurrentUser currentUser) : DbContext(options)
+    ICurrentUser currentUser,
+    IRequestContext requestContext,
+    ActivityRecorder activityRecorder) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
 
@@ -44,7 +48,8 @@ public sealed class AppDbContext(
     /// See <see cref="ActivityRecorder"/>.
     /// </summary>
     private void RecordActivity() =>
-        ActivityLog.AddRange(ActivityRecorder.Describe(ChangeTracker, clock.UtcNow, currentUser));
+        ActivityLog.AddRange(
+            activityRecorder.Describe(ChangeTracker, clock.UtcNow, currentUser, requestContext.Client));
 
     /// <summary>
     /// The single place where audit fields are written. Every save goes through here, so a new

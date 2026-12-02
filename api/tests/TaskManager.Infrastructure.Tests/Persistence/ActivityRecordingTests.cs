@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
 using TaskManager.Domain.Entities;
 using TaskManager.Domain.Enums;
+using TaskManager.Infrastructure.Activity;
 using TaskManager.Infrastructure.Persistence;
 using TaskManager.Infrastructure.Persistence.Repositories;
 
@@ -44,10 +46,10 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id);
+            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id, TestContext.Current.CancellationToken);
             tracked.UpdateDetails("Write final report", null, null);
             tracked.ChangeStatus(TaskItemStatus.Completed);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var entry = (await LogAsync(ActivityAction.Updated, "Task")).ShouldHaveSingleItem();
@@ -62,9 +64,9 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Users.SingleAsync(user => user.Id == admin.Id);
+            var tracked = await context.Users.SingleAsync(user => user.Id == admin.Id, TestContext.Current.CancellationToken);
             tracked.ChangePassword("new-secret-hash");
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var entry = (await LogAsync(ActivityAction.Updated, "User")).ShouldHaveSingleItem();
@@ -80,9 +82,9 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id);
+            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id, TestContext.Current.CancellationToken);
             tracked.ChangeStatus(tracked.Status);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         (await LogAsync(ActivityAction.Updated)).ShouldBeEmpty();
@@ -95,9 +97,9 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Users.SingleAsync(saved => saved.Id == user.Id);
+            var tracked = await context.Users.SingleAsync(saved => saved.Id == user.Id, TestContext.Current.CancellationToken);
             tracked.IssueEmailConfirmationToken("token-hash", Now.AddHours(24));
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         (await LogAsync(ActivityAction.Updated)).ShouldBeEmpty();
@@ -110,9 +112,9 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Users.SingleAsync(saved => saved.Id == user.Id);
+            var tracked = await context.Users.SingleAsync(saved => saved.Id == user.Id, TestContext.Current.CancellationToken);
             tracked.MarkEmailConfirmed(Now);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         (await LogAsync(ActivityAction.Updated)).ShouldHaveSingleItem().Changes.ShouldBe("email confirmation");
@@ -126,8 +128,8 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            context.Users.Remove(await context.Users.SingleAsync(user => user.Id == victim.Id));
-            await context.SaveChangesAsync();
+            context.Users.Remove(await context.Users.SingleAsync(user => user.Id == victim.Id, TestContext.Current.CancellationToken));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var entry = (await LogAsync(ActivityAction.Deleted, "User")).ShouldHaveSingleItem();
@@ -154,12 +156,67 @@ public sealed class ActivityRecordingTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            new ActivityLogRepository(context).Add(ActivityLogEntry.SignedIn(user, Now));
-            await context.SaveChangesAsync();
+            new ActivityLogRepository(context).Add(ActivityLogEntry.SignedIn(user.Id, user.Email, Now));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var all = await LogAsync();
         all.Select(entry => entry.Action).ShouldBe([ActivityAction.Created, ActivityAction.SignedIn], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task EveryEntry_RecordsWhereTheRequestCameFrom()
+    {
+        var author = await SignInNewUserAsync();
+        _database.RequestContext.Client = new ClientInfo(
+            "203.0.113.7",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "CR");
+
+        await AddTaskAsync(author.Id, "Write report");
+
+        var entry = (await LogAsync(ActivityAction.Created, "Task")).ShouldHaveSingleItem();
+        entry.IpAddress.ShouldBe("203.0.113.7");
+        entry.Browser.ShouldBe("Chrome 131");
+        entry.OperatingSystem.ShouldBe("Windows 10/11");
+        entry.DeviceType.ShouldBe("Desktop");
+        entry.CountryCode.ShouldBe("CR");
+        entry.UserAgent.ShouldStartWith("Mozilla/5.0");
+    }
+
+    [Fact]
+    public async Task ChangesMadeOutsideARequest_HaveNoClientDetails()
+    {
+        await _database.AddUserAsync();
+
+        var entry = (await LogAsync(ActivityAction.Created, "User")).ShouldHaveSingleItem();
+        entry.IpAddress.ShouldBeNull();
+        entry.Browser.ShouldBeNull();
+        entry.DeviceType.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task OnlyRegisteredRecords_AreLogged_WithTheNamesGivenAtRegistration()
+    {
+        // The log is not tied to this application's entities: what it follows is configuration.
+        _database.Recorder = new ActivityRecorder(new ActivityLogTracking()
+            .Track<TaskItem>("Job", task => $"#{task.Title}", (nameof(TaskItem.Status), "state")));
+        var author = await _database.AddUserAsync();
+        var task = await AddTaskAsync(author.Id, "Write report");
+
+        await using (var context = _database.CreateContext())
+        {
+            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id, TestContext.Current.CancellationToken);
+            tracked.UpdateDetails("Renamed", null, null);
+            tracked.ChangeStatus(TaskItemStatus.Completed);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var log = await LogAsync();
+        log.ShouldAllBe(entry => entry.EntityType == "Job");
+        log.Select(entry => entry.Action).ShouldBe([ActivityAction.Updated, ActivityAction.Created], ignoreOrder: true);
+        log.Single(entry => entry.Action == ActivityAction.Updated).Changes.ShouldBe("state");
+        log.Single(entry => entry.Action == ActivityAction.Created).Summary.ShouldBe("#Write report");
     }
 
     [Fact]
@@ -177,8 +234,8 @@ public sealed class ActivityRecordingTests : IDisposable
         var repository = new ActivityLogRepository(context);
         var filter = new ActivityLogFilter(null, "Task", Page: 1, PageSize: 2);
 
-        var firstPage = await repository.ListAsync(filter, CancellationToken.None);
-        var secondPage = await repository.ListAsync(filter with { Page = 2 }, CancellationToken.None);
+        var firstPage = await repository.ListAsync(filter, TestContext.Current.CancellationToken);
+        var secondPage = await repository.ListAsync(filter with { Page = 2 }, TestContext.Current.CancellationToken);
 
         firstPage.TotalCount.ShouldBe(3);
         firstPage.Items.Select(entry => entry.Summary).ShouldBe(["Third", "Second"]);
@@ -220,7 +277,7 @@ public sealed class ActivityRecordingTests : IDisposable
     {
         await using var context = _database.CreateContext();
         var page = await new ActivityLogRepository(context)
-            .ListAsync(new ActivityLogFilter(action, entityType, 1, 100), CancellationToken.None);
+            .ListAsync(new ActivityLogFilter(action, entityType, 1, 100), TestContext.Current.CancellationToken);
 
         return page.Items;
     }

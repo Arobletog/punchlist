@@ -1,4 +1,4 @@
-import { ActivityEntry } from '../app/features/activity/data/activity';
+import { ActivityRecord } from '../app/shared/activity-log';
 import { AuthSession, User } from '../app/core/models/auth.models';
 import { Task } from '../app/core/models/task.models';
 
@@ -48,7 +48,7 @@ export function polyfillDialog(): void {
 export const SESSION_STORAGE_KEY = 'taskmanager.session';
 export const REMEMBERED_USER_STORAGE_KEY = 'taskmanager.lastUser';
 
-export function buildActivity(overrides: Partial<ActivityEntry> = {}): ActivityEntry {
+export function buildActivity(overrides: Partial<ActivityRecord> = {}): ActivityRecord {
   return {
     id: 'activity-1',
     occurredAt: '2026-01-15T10:00:00Z',
@@ -59,6 +59,12 @@ export function buildActivity(overrides: Partial<ActivityEntry> = {}): ActivityE
     changes: null,
     actorId: 'user-1',
     actorName: 'jane@example.com',
+    ipAddress: '203.0.113.7',
+    browser: 'Chrome 131',
+    operatingSystem: 'Windows 10/11',
+    deviceType: 'Desktop',
+    countryCode: 'CR',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0',
     ...overrides,
   };
 }

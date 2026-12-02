@@ -30,7 +30,7 @@ public class ActivityLogControllerTests
         _service.ListAsync(new ActivityLogQuery(2, 10, ActivityAction.Deleted, "User"), Arg.Any<CancellationToken>())
             .Returns(page);
 
-        var result = await _sut.List(ActivityAction.Deleted, "User", CancellationToken.None, page: 2, pageSize: 10);
+        var result = await _sut.List(ActivityAction.Deleted, "User", TestContext.Current.CancellationToken, page: 2, pageSize: 10);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(page);
     }
@@ -41,7 +41,7 @@ public class ActivityLogControllerTests
         _service.ListAsync(Arg.Any<ActivityLogQuery>(), Arg.Any<CancellationToken>())
             .Returns(ActivityLogErrors.AdminRequired);
 
-        var result = await _sut.List(null, null, CancellationToken.None);
+        var result = await _sut.List(null, null, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }

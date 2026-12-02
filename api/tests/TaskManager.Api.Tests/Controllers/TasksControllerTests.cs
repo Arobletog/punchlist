@@ -24,7 +24,7 @@ public class TasksControllerTests
     {
         _service.ListAsync(TaskItemStatus.Pending, Arg.Any<CancellationToken>()).Returns([Task]);
 
-        var result = await _sut.List(TaskItemStatus.Pending, CancellationToken.None);
+        var result = await _sut.List(TaskItemStatus.Pending, TestContext.Current.CancellationToken);
 
         var ok = result.ShouldBeOfType<OkObjectResult>();
         ok.Value.ShouldBeAssignableTo<IReadOnlyList<TaskDto>>()!.ShouldHaveSingleItem().ShouldBe(Task);
@@ -35,7 +35,7 @@ public class TasksControllerTests
     {
         _service.GetAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(Task);
 
-        var result = await _sut.Get(Task.Id, CancellationToken.None);
+        var result = await _sut.Get(Task.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(Task);
     }
@@ -45,7 +45,7 @@ public class TasksControllerTests
     {
         _service.GetAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(TaskErrors.NotFound);
 
-        var result = await _sut.Get(Task.Id, CancellationToken.None);
+        var result = await _sut.Get(Task.Id, TestContext.Current.CancellationToken);
 
         var problem = ShouldBeProblem(result, StatusCodes.Status404NotFound);
         problem.Extensions["code"].ShouldBe("task.not_found");
@@ -57,7 +57,7 @@ public class TasksControllerTests
         var request = new CreateTaskRequest("Write report", null, null);
         _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(Task);
 
-        var result = await _sut.Create(request, CancellationToken.None);
+        var result = await _sut.Create(request, TestContext.Current.CancellationToken);
 
         var created = result.ShouldBeOfType<CreatedAtActionResult>();
         created.ActionName.ShouldBe(nameof(TasksController.Get));
@@ -72,7 +72,7 @@ public class TasksControllerTests
         var errors = new Dictionary<string, string[]> { ["Title"] = ["'Title' must not be empty."] };
         _service.CreateAsync(request, Arg.Any<CancellationToken>()).Returns(Error.Validation(errors));
 
-        var result = await _sut.Create(request, CancellationToken.None);
+        var result = await _sut.Create(request, TestContext.Current.CancellationToken);
 
         var problem = ShouldBeProblem(result, StatusCodes.Status400BadRequest);
         problem.ShouldBeOfType<ValidationProblemDetails>().Errors.ShouldContainKey("Title");
@@ -84,7 +84,7 @@ public class TasksControllerTests
         var request = new UpdateTaskRequest("Write report", null, TaskItemStatus.Completed, null);
         _service.UpdateAsync(Task.Id, request, Arg.Any<CancellationToken>()).Returns(Task);
 
-        var result = await _sut.Update(Task.Id, request, CancellationToken.None);
+        var result = await _sut.Update(Task.Id, request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(Task);
     }
@@ -95,7 +95,7 @@ public class TasksControllerTests
         var request = new UpdateTaskRequest("Write report", null, TaskItemStatus.Completed, null);
         _service.UpdateAsync(Task.Id, request, Arg.Any<CancellationToken>()).Returns(TaskErrors.NotFound);
 
-        var result = await _sut.Update(Task.Id, request, CancellationToken.None);
+        var result = await _sut.Update(Task.Id, request, TestContext.Current.CancellationToken);
 
         ShouldBeProblem(result, StatusCodes.Status404NotFound);
     }
@@ -105,7 +105,7 @@ public class TasksControllerTests
     {
         _service.DeleteAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(Result.Success());
 
-        var result = await _sut.Delete(Task.Id, CancellationToken.None);
+        var result = await _sut.Delete(Task.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
     }
@@ -115,7 +115,7 @@ public class TasksControllerTests
     {
         _service.DeleteAsync(Task.Id, Arg.Any<CancellationToken>()).Returns(Result.Failure(TaskErrors.NotFound));
 
-        var result = await _sut.Delete(Task.Id, CancellationToken.None);
+        var result = await _sut.Delete(Task.Id, TestContext.Current.CancellationToken);
 
         ShouldBeProblem(result, StatusCodes.Status404NotFound);
     }

@@ -2,9 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { buildActivity } from '../../../../testing/fixtures';
-import { ActivityApi, ActivityEntry, PagedResult } from '../data/activity';
+import { ActivityRecord } from '../../../shared/activity-log';
+import { ActivityApi, PagedResult } from '../data/activity';
 import { ActivityLog } from './activity-log';
 
+/** The page: loading, paging and filtering. What the records look like is tested with the shared view. */
 describe('ActivityLog', () => {
   const api = { list: vi.fn() };
   let fixture: ComponentFixture<ActivityLog>;
@@ -12,7 +14,7 @@ describe('ActivityLog', () => {
 
   beforeEach(() => vi.resetAllMocks());
 
-  function page(items: ActivityEntry[], overrides: Partial<PagedResult<ActivityEntry>> = {}): PagedResult<ActivityEntry> {
+  function page(items: ActivityRecord[], overrides: Partial<PagedResult<ActivityRecord>> = {}): PagedResult<ActivityRecord> {
     return { items, page: 1, pageSize: 20, totalCount: items.length, totalPages: items.length ? 1 : 0, ...overrides };
   }
 
@@ -23,8 +25,8 @@ describe('ActivityLog', () => {
     await fixture.whenStable();
   }
 
-  function items(): string[] {
-    return Array.from(element.querySelectorAll('.activity-item__text')).map((node) =>
+  function sentences(): string[] {
+    return Array.from(element.querySelectorAll('.al-what__text')).map((node) =>
       node.textContent!.replace(/\s+/g, ' ').trim(),
     );
   }
@@ -35,38 +37,30 @@ describe('ActivityLog', () => {
     )!;
   }
 
-  async function choose(index: number, value: string): Promise<void> {
-    const select = element.querySelectorAll('select')[index];
+  async function choose(name: string, value: string): Promise<void> {
+    const select = element.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
     select.value = value;
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
   }
 
-  it('loads the first page without filters', async () => {
-    api.list.mockReturnValue(of(page([])));
+  it('loads the first page without filters and shows it', async () => {
+    api.list.mockReturnValue(of(page([buildActivity()])));
 
     await render();
 
     expect(api.list).toHaveBeenCalledWith({ page: 1, pageSize: 20, action: null, entityType: null });
+    expect(sentences()).toEqual(['jane@example.com created task Write report']);
+    expect(element.querySelector('h1')?.textContent).toBe('Activity log');
   });
 
-  it('shows each entry as a sentence, with what changed and when', async () => {
-    api.list.mockReturnValue(
-      of(
-        page([
-          buildActivity({ id: 'a', action: 'Updated', changes: 'title, status' }),
-          buildActivity({ id: 'b', action: 'SignedIn', entityType: 'User', summary: 'jane@example.com' }),
-        ]),
-      ),
-    );
+  it('offers this application\'s record types as a filter', async () => {
+    api.list.mockReturnValue(of(page([buildActivity()])));
 
     await render();
 
-    expect(items()).toEqual(['jane@example.com updated task Write report', 'jane@example.com signed in']);
-    expect(element.querySelector('.activity-item__changes')?.textContent).toBe('Changed: title, status');
-    expect(element.querySelector('time')?.getAttribute('datetime')).toBe('2026-01-15T10:00:00Z');
-    expect(element.querySelector('.activity-icon')?.getAttribute('data-action')).toBe('Updated');
-    expect(element.textContent).toContain('2 entries');
+    const options = Array.from(element.querySelectorAll('select[name="recordType"] option')).map((o) => o.textContent!.trim());
+    expect(options).toEqual(['All records', 'Tasks', 'Users']);
   });
 
   it('shows a spinner until the first page arrives', async () => {
@@ -77,59 +71,39 @@ describe('ActivityLog', () => {
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Loading activity');
   });
 
-  it('says so when there is no activity yet', async () => {
-    api.list.mockReturnValue(of(page([])));
-
-    await render();
-
-    expect(element.textContent).toContain('No activity yet');
-  });
-
   it('filters by action and by record type, starting again from the first page', async () => {
     api.list.mockReturnValue(of(page([buildActivity()], { page: 3, totalPages: 5, totalCount: 90 })));
     await render();
 
-    await choose(0, 'Deleted');
+    await choose('action', 'Deleted');
     expect(api.list).toHaveBeenLastCalledWith({ page: 1, pageSize: 20, action: 'Deleted', entityType: null });
 
-    await choose(1, 'User');
+    await choose('recordType', 'User');
     expect(api.list).toHaveBeenLastCalledWith({ page: 1, pageSize: 20, action: 'Deleted', entityType: 'User' });
   });
 
-  it('offers to clear filters that match nothing', async () => {
+  it('clears the filters on request', async () => {
     api.list.mockReturnValue(of(page([])));
     await render();
-    await choose(0, 'Deleted');
-    expect(element.textContent).toContain('Nothing matches these filters');
+    await choose('action', 'Deleted');
 
     button('Clear filters').click();
     await fixture.whenStable();
 
     expect(api.list).toHaveBeenLastCalledWith({ page: 1, pageSize: 20, action: null, entityType: null });
-    expect(element.querySelectorAll('select')[0].value).toBe('');
+    expect(element.querySelector<HTMLSelectElement>('select[name="action"]')!.value).toBe('');
   });
 
   it('pages through older and newer entries', async () => {
     api.list.mockReturnValue(of(page([buildActivity()], { page: 1, totalPages: 3, totalCount: 55 })));
     await render();
-    expect(element.querySelector('.pager')?.textContent).toContain('Page 1 of 3');
-    expect(button('Newer').disabled).toBe(true);
 
     api.list.mockReturnValue(of(page([buildActivity()], { page: 2, totalPages: 3, totalCount: 55 })));
     button('Older').click();
     await fixture.whenStable();
 
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
-    expect(element.querySelector('.pager')?.textContent).toContain('Page 2 of 3');
-    expect(button('Newer').disabled).toBe(false);
-  });
-
-  it('has no pager when everything fits on one page', async () => {
-    api.list.mockReturnValue(of(page([buildActivity()])));
-
-    await render();
-
-    expect(element.querySelector('.pager')).toBeNull();
+    expect(element.querySelector('.al-pager')?.textContent).toContain('Page 2 of 3');
   });
 
   it('refreshes the page it is on', async () => {
@@ -151,20 +125,20 @@ describe('ActivityLog', () => {
     button('Try again').click();
     await fixture.whenStable();
 
-    expect(items().length).toBe(1);
+    expect(sentences().length).toBe(1);
   });
 
   it('ignores a slow answer that was overtaken by a newer request', async () => {
-    const slow = new Subject<PagedResult<ActivityEntry>>();
+    const slow = new Subject<PagedResult<ActivityRecord>>();
     api.list.mockReturnValueOnce(slow);
     await render();
 
     api.list.mockReturnValue(of(page([buildActivity({ summary: 'Newest request' })])));
-    await choose(0, 'Created');
+    await choose('action', 'Created');
     slow.next(page([buildActivity({ summary: 'Stale answer' })]));
     slow.complete();
     await fixture.whenStable();
 
-    expect(items()).toEqual(['jane@example.com created task Newest request']);
+    expect(sentences()).toEqual(['jane@example.com created task Newest request']);
   });
 });

@@ -21,11 +21,11 @@ public sealed class UserRepositoryTests : IDisposable
         await using (var context = _database.CreateContext())
         {
             new UserRepository(context).Add(user);
-            await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+            await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var readContext = _database.CreateContext();
-        var loaded = await new UserRepository(readContext).GetByEmailAsync("jane@example.com", CancellationToken.None);
+        var loaded = await new UserRepository(readContext).GetByEmailAsync("jane@example.com", TestContext.Current.CancellationToken);
 
         loaded.ShouldNotBeNull();
         loaded.Id.ShouldBe(user.Id);
@@ -40,8 +40,8 @@ public sealed class UserRepositoryTests : IDisposable
         await using var context = _database.CreateContext();
         var repository = new UserRepository(context);
 
-        (await repository.GetByIdAsync(user.Id, CancellationToken.None))!.Email.ShouldBe(user.Email);
-        (await repository.GetByIdAsync(Guid.NewGuid(), CancellationToken.None)).ShouldBeNull();
+        (await repository.GetByIdAsync(user.Id, TestContext.Current.CancellationToken))!.Email.ShouldBe(user.Email);
+        (await repository.GetByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken)).ShouldBeNull();
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class UserRepositoryTests : IDisposable
     {
         await using var context = _database.CreateContext();
 
-        var loaded = await new UserRepository(context).GetByEmailAsync("nobody@example.com", CancellationToken.None);
+        var loaded = await new UserRepository(context).GetByEmailAsync("nobody@example.com", TestContext.Current.CancellationToken);
 
         loaded.ShouldBeNull();
     }
@@ -61,8 +61,8 @@ public sealed class UserRepositoryTests : IDisposable
         await using var context = _database.CreateContext();
         var repository = new UserRepository(context);
 
-        (await repository.ExistsByEmailAsync("jane@example.com", CancellationToken.None)).ShouldBeTrue();
-        (await repository.ExistsByEmailAsync("john@example.com", CancellationToken.None)).ShouldBeFalse();
+        (await repository.ExistsByEmailAsync("jane@example.com", TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await repository.ExistsByEmailAsync("john@example.com", TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -74,11 +74,11 @@ public sealed class UserRepositoryTests : IDisposable
                 User.Create("zoe@example.com", "Zoe", "hashed"),
                 User.Create("adam@example.com", "Adam", "hashed", UserRole.Admin),
                 User.Create("mia@example.com", "Mia", "hashed"));
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var readContext = _database.CreateContext();
-        var users = await new UserRepository(readContext).ListAsync(CancellationToken.None);
+        var users = await new UserRepository(readContext).ListAsync(TestContext.Current.CancellationToken);
 
         users.Select(user => user.FullName).ShouldBe(["Adam", "Mia", "Zoe"]);
     }
@@ -93,11 +93,11 @@ public sealed class UserRepositoryTests : IDisposable
         await using (var context = _database.CreateContext())
         {
             new UserRepository(context).Add(user);
-            await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+            await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var readContext = _database.CreateContext();
-        var loaded = await new UserRepository(readContext).GetByIdAsync(user.Id, CancellationToken.None);
+        var loaded = await new UserRepository(readContext).GetByIdAsync(user.Id, TestContext.Current.CancellationToken);
 
         loaded.ShouldNotBeNull();
         loaded.Role.ShouldBe(UserRole.Admin);
@@ -114,13 +114,13 @@ public sealed class UserRepositoryTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await new UserRepository(context).GetByEmailAsync(user.Email, CancellationToken.None);
+            var tracked = await new UserRepository(context).GetByEmailAsync(user.Email, TestContext.Current.CancellationToken);
             tracked!.MarkEmailConfirmed(SqliteDatabase.Now);
-            await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+            await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var readContext = _database.CreateContext();
-        var reloaded = await new UserRepository(readContext).GetByIdAsync(user.Id, CancellationToken.None);
+        var reloaded = await new UserRepository(readContext).GetByIdAsync(user.Id, TestContext.Current.CancellationToken);
         reloaded!.IsEmailConfirmed.ShouldBeTrue();
     }
 
@@ -132,12 +132,12 @@ public sealed class UserRepositoryTests : IDisposable
         await using (var context = _database.CreateContext())
         {
             var repository = new UserRepository(context);
-            repository.Remove((await repository.GetByIdAsync(user.Id, CancellationToken.None))!);
-            await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+            repository.Remove((await repository.GetByIdAsync(user.Id, TestContext.Current.CancellationToken))!);
+            await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var readContext = _database.CreateContext();
-        (await readContext.Users.AnyAsync()).ShouldBeFalse();
+        (await readContext.Users.AnyAsync(TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -156,16 +156,16 @@ public sealed class UserRepositoryTests : IDisposable
         await using (var context = _database.CreateContext())
         {
             context.Tasks.Add(TaskItem.Create(user.Id, "Task", null, null));
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using (var context = _database.CreateContext())
         {
-            context.Users.Remove(await context.Users.SingleAsync());
-            await context.SaveChangesAsync();
+            context.Users.Remove(await context.Users.SingleAsync(TestContext.Current.CancellationToken));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var verifyContext = _database.CreateContext();
-        (await verifyContext.Tasks.AnyAsync()).ShouldBeFalse();
+        (await verifyContext.Tasks.AnyAsync(TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 }

@@ -41,7 +41,7 @@ public class TaskServiceTests
         _tasks.ListByOwnerAsync(CurrentUserId, TaskItemStatus.Pending, Arg.Any<CancellationToken>())
             .Returns([task]);
 
-        var result = await _sut.ListAsync(TaskItemStatus.Pending, CancellationToken.None);
+        var result = await _sut.ListAsync(TaskItemStatus.Pending, TestContext.Current.CancellationToken);
 
         result.ShouldHaveSingleItem().Id.ShouldBe(task.Id);
     }
@@ -51,7 +51,7 @@ public class TaskServiceTests
     {
         var task = ExistingTask(CurrentUserId);
 
-        var result = await _sut.GetAsync(task.Id, CancellationToken.None);
+        var result = await _sut.GetAsync(task.Id, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.Title.ShouldBe(task.Title);
@@ -60,7 +60,7 @@ public class TaskServiceTests
     [Fact]
     public async Task GetAsync_WhenTaskDoesNotExist_ReturnsNotFound()
     {
-        var result = await _sut.GetAsync(Guid.NewGuid(), CancellationToken.None);
+        var result = await _sut.GetAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(TaskErrors.NotFound);
     }
@@ -70,7 +70,7 @@ public class TaskServiceTests
     {
         var task = ExistingTask(OtherUserId);
 
-        var result = await _sut.GetAsync(task.Id, CancellationToken.None);
+        var result = await _sut.GetAsync(task.Id, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(TaskErrors.NotFound);
     }
@@ -80,7 +80,7 @@ public class TaskServiceTests
     {
         var request = new CreateTaskRequest("Write report", "Quarterly numbers", new DateOnly(2026, 2, 1));
 
-        var result = await _sut.CreateAsync(request, CancellationToken.None);
+        var result = await _sut.CreateAsync(request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.Title.ShouldBe("Write report");
@@ -92,7 +92,7 @@ public class TaskServiceTests
     [Fact]
     public async Task CreateAsync_WithEmptyTitle_ReturnsValidationErrorAndDoesNotPersist()
     {
-        var result = await _sut.CreateAsync(new CreateTaskRequest("", null, null), CancellationToken.None);
+        var result = await _sut.CreateAsync(new CreateTaskRequest("", null, null), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.ValidationErrors!.ShouldContainKey(nameof(CreateTaskRequest.Title));
@@ -105,7 +105,7 @@ public class TaskServiceTests
     {
         var request = new CreateTaskRequest("Title", null, new DateOnly(2026, 1, 13));
 
-        var result = await _sut.CreateAsync(request, CancellationToken.None);
+        var result = await _sut.CreateAsync(request, TestContext.Current.CancellationToken);
 
         result.Error!.ValidationErrors!.ShouldContainKey(nameof(CreateTaskRequest.DueDate));
     }
@@ -115,7 +115,7 @@ public class TaskServiceTests
     {
         var request = new CreateTaskRequest("Title", null, new DateOnly(2026, 1, 14));
 
-        var result = await _sut.CreateAsync(request, CancellationToken.None);
+        var result = await _sut.CreateAsync(request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -126,7 +126,7 @@ public class TaskServiceTests
         var task = ExistingTask(CurrentUserId);
         var request = new UpdateTaskRequest("Updated", "New description", TaskItemStatus.Completed, null);
 
-        var result = await _sut.UpdateAsync(task.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(task.Id, request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.Title.ShouldBe("Updated");
@@ -141,7 +141,7 @@ public class TaskServiceTests
         var task = ExistingTask(CurrentUserId);
         var request = new UpdateTaskRequest("Updated", null, TaskItemStatus.InProgress, new DateOnly(2025, 12, 1));
 
-        var result = await _sut.UpdateAsync(task.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(task.Id, request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -152,7 +152,7 @@ public class TaskServiceTests
         var task = ExistingTask(CurrentUserId);
         var request = new UpdateTaskRequest(new string('a', TaskItem.TitleMaxLength + 1), null, (TaskItemStatus)42, null);
 
-        var result = await _sut.UpdateAsync(task.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(task.Id, request, TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.ValidationErrors!.Keys.ShouldBe(
@@ -167,7 +167,7 @@ public class TaskServiceTests
         var task = ExistingTask(OtherUserId);
         var request = new UpdateTaskRequest("Hacked", null, TaskItemStatus.Completed, null);
 
-        var result = await _sut.UpdateAsync(task.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(task.Id, request, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(TaskErrors.NotFound);
         task.Title.ShouldBe("Existing task");
@@ -179,7 +179,7 @@ public class TaskServiceTests
     {
         var task = ExistingTask(CurrentUserId);
 
-        var result = await _sut.DeleteAsync(task.Id, CancellationToken.None);
+        var result = await _sut.DeleteAsync(task.Id, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         _tasks.Received(1).Remove(task);
@@ -191,7 +191,7 @@ public class TaskServiceTests
     {
         var task = ExistingTask(OtherUserId);
 
-        var result = await _sut.DeleteAsync(task.Id, CancellationToken.None);
+        var result = await _sut.DeleteAsync(task.Id, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(TaskErrors.NotFound);
         _tasks.DidNotReceive().Remove(Arg.Any<TaskItem>());

@@ -15,6 +15,8 @@ builder.Services
 
 var app = builder.Build();
 
+// First, so that everything after it (logging, the activity log) sees the real client address.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())

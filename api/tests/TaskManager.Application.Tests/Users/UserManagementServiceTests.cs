@@ -52,11 +52,11 @@ public class UserManagementServiceTests
         var create = new CreateUserRequest("john@example.com", "John Roe", Password, UserRole.User);
         var update = new UpdateUserRequest("john@example.com", "John Roe", UserRole.Admin, null);
 
-        (await _sut.ListAsync(CancellationToken.None)).Error.ShouldBe(UserErrors.AdminRequired);
-        (await _sut.GetAsync(id, CancellationToken.None)).Error.ShouldBe(UserErrors.AdminRequired);
-        (await _sut.CreateAsync(create, CancellationToken.None)).Error.ShouldBe(UserErrors.AdminRequired);
-        (await _sut.UpdateAsync(id, update, CancellationToken.None)).Error.ShouldBe(UserErrors.AdminRequired);
-        (await _sut.DeleteAsync(id, CancellationToken.None)).Error.ShouldBe(UserErrors.AdminRequired);
+        (await _sut.ListAsync(TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.AdminRequired);
+        (await _sut.GetAsync(id, TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.AdminRequired);
+        (await _sut.CreateAsync(create, TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.AdminRequired);
+        (await _sut.UpdateAsync(id, update, TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.AdminRequired);
+        (await _sut.DeleteAsync(id, TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.AdminRequired);
 
         _users.ReceivedCalls().ShouldBeEmpty();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -71,7 +71,7 @@ public class UserManagementServiceTests
             User.Create("bob@example.com", "Bob", "hash")
         ]);
 
-        var result = await _sut.ListAsync(CancellationToken.None);
+        var result = await _sut.ListAsync(TestContext.Current.CancellationToken);
 
         result.Value!.Select(user => (user.Email, user.Role)).ShouldBe(
         [
@@ -85,8 +85,8 @@ public class UserManagementServiceTests
     {
         var user = ExistingUser();
 
-        (await _sut.GetAsync(user.Id, CancellationToken.None)).Value!.Email.ShouldBe("john@example.com");
-        (await _sut.GetAsync(Guid.NewGuid(), CancellationToken.None)).Error.ShouldBe(UserErrors.NotFound);
+        (await _sut.GetAsync(user.Id, TestContext.Current.CancellationToken)).Value!.Email.ShouldBe("john@example.com");
+        (await _sut.GetAsync(Guid.NewGuid(), TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.NotFound);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class UserManagementServiceTests
     {
         var request = new CreateUserRequest(" John@Example.com ", "John Roe", Password, UserRole.Admin);
 
-        var result = await _sut.CreateAsync(request, CancellationToken.None);
+        var result = await _sut.CreateAsync(request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.Role.ShouldBe(UserRole.Admin);
@@ -109,7 +109,7 @@ public class UserManagementServiceTests
     {
         var request = new CreateUserRequest("john@example.com", "John Roe", Password, UserRole.User);
 
-        await _sut.CreateAsync(request, CancellationToken.None);
+        await _sut.CreateAsync(request, TestContext.Current.CancellationToken);
 
         await _emailConfirmation.Received(1).SendAsync(
             Arg.Is<User>(user => user.Email == "john@example.com"), ConfirmationToken, Arg.Any<CancellationToken>());
@@ -121,7 +121,7 @@ public class UserManagementServiceTests
         _users.ExistsByEmailAsync("john@example.com", Arg.Any<CancellationToken>()).Returns(true);
         var request = new CreateUserRequest("john@example.com", "John Roe", Password, UserRole.User);
 
-        var result = await _sut.CreateAsync(request, CancellationToken.None);
+        var result = await _sut.CreateAsync(request, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.EmailTaken);
         _users.DidNotReceive().Add(Arg.Any<User>());
@@ -140,7 +140,7 @@ public class UserManagementServiceTests
         string invalidField)
     {
         var result = await _sut.CreateAsync(
-            new CreateUserRequest(email, fullName, password, role), CancellationToken.None);
+            new CreateUserRequest(email, fullName, password, role), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.ValidationErrors!.Keys.ShouldBe([invalidField]);
@@ -153,7 +153,7 @@ public class UserManagementServiceTests
         var user = ExistingUser();
         var request = new UpdateUserRequest("john@example.com", "John Smith", UserRole.Admin, null);
 
-        var result = await _sut.UpdateAsync(user.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(user.Id, request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         user.FullName.ShouldBe("John Smith");
@@ -161,7 +161,7 @@ public class UserManagementServiceTests
         user.PasswordHash.ShouldBe("old-hash");
         user.IsEmailConfirmed.ShouldBeTrue();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class UserManagementServiceTests
         var user = ExistingUser();
         var request = new UpdateUserRequest("john@example.com", "John Roe", UserRole.User, "NewSecret1");
 
-        await _sut.UpdateAsync(user.Id, request, CancellationToken.None);
+        await _sut.UpdateAsync(user.Id, request, TestContext.Current.CancellationToken);
 
         user.PasswordHash.ShouldBe("hashed:NewSecret1");
     }
@@ -181,7 +181,7 @@ public class UserManagementServiceTests
         var user = ExistingUser();
         var request = new UpdateUserRequest("john@example.com", "John Roe", UserRole.User, "weak");
 
-        var result = await _sut.UpdateAsync(user.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(user.Id, request, TestContext.Current.CancellationToken);
 
         result.Error!.ValidationErrors!.ShouldContainKey(nameof(UpdateUserRequest.Password));
         user.PasswordHash.ShouldBe("old-hash");
@@ -193,7 +193,7 @@ public class UserManagementServiceTests
         var user = ExistingUser();
         var request = new UpdateUserRequest("john.new@example.com", "John Roe", UserRole.User, null);
 
-        var result = await _sut.UpdateAsync(user.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(user.Id, request, TestContext.Current.CancellationToken);
 
         result.Value!.Email.ShouldBe("john.new@example.com");
         result.Value.IsEmailConfirmed.ShouldBeFalse();
@@ -212,7 +212,7 @@ public class UserManagementServiceTests
         _users.ExistsByEmailAsync("taken@example.com", Arg.Any<CancellationToken>()).Returns(true);
         var request = new UpdateUserRequest("taken@example.com", "Changed", UserRole.Admin, null);
 
-        var result = await _sut.UpdateAsync(user.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(user.Id, request, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.EmailTaken);
         user.FullName.ShouldBe("John Roe");
@@ -226,7 +226,7 @@ public class UserManagementServiceTests
         var admin = ExistingUser(isCurrentUser: true, role: UserRole.Admin);
         var request = new UpdateUserRequest(admin.Email, "Still Admin", UserRole.User, null);
 
-        var result = await _sut.UpdateAsync(admin.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(admin.Id, request, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.CannotChangeOwnRole);
         admin.Role.ShouldBe(UserRole.Admin);
@@ -238,7 +238,7 @@ public class UserManagementServiceTests
         var admin = ExistingUser(isCurrentUser: true, role: UserRole.Admin);
         var request = new UpdateUserRequest(admin.Email, "Renamed Admin", UserRole.Admin, null);
 
-        var result = await _sut.UpdateAsync(admin.Id, request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(admin.Id, request, TestContext.Current.CancellationToken);
 
         result.Value!.FullName.ShouldBe("Renamed Admin");
     }
@@ -248,7 +248,7 @@ public class UserManagementServiceTests
     {
         var request = new UpdateUserRequest("john@example.com", "John Roe", UserRole.User, null);
 
-        var result = await _sut.UpdateAsync(Guid.NewGuid(), request, CancellationToken.None);
+        var result = await _sut.UpdateAsync(Guid.NewGuid(), request, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotFound);
     }
@@ -259,7 +259,7 @@ public class UserManagementServiceTests
         var user = ExistingUser();
         user.SetPhoto("users/john/photo.jpg");
 
-        var result = await _sut.DeleteAsync(user.Id, CancellationToken.None);
+        var result = await _sut.DeleteAsync(user.Id, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         _users.Received(1).Remove(user);
@@ -275,7 +275,7 @@ public class UserManagementServiceTests
         _fileStorage.DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("storage is down"));
 
-        var result = await _sut.DeleteAsync(user.Id, CancellationToken.None);
+        var result = await _sut.DeleteAsync(user.Id, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -285,7 +285,7 @@ public class UserManagementServiceTests
     {
         var admin = ExistingUser(isCurrentUser: true, role: UserRole.Admin);
 
-        var result = await _sut.DeleteAsync(admin.Id, CancellationToken.None);
+        var result = await _sut.DeleteAsync(admin.Id, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.CannotDeleteSelf);
         _users.DidNotReceive().Remove(Arg.Any<User>());
@@ -294,7 +294,7 @@ public class UserManagementServiceTests
     [Fact]
     public async Task DeleteAsync_WhenUserDoesNotExist_ReturnsNotFound()
     {
-        var result = await _sut.DeleteAsync(Guid.NewGuid(), CancellationToken.None);
+        var result = await _sut.DeleteAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotFound);
     }

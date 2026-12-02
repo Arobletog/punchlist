@@ -1,10 +1,13 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using TaskManager.Api.Infrastructure;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
 using TaskManager.Infrastructure.Security;
 
 namespace TaskManager.Api;
@@ -22,11 +25,40 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddClientInfo(configuration);
 
         services.AddJwtAuthentication();
         services.AddFrontendCors(configuration);
 
         return services;
+    }
+
+    private static void AddClientInfo(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<ClientInfoOptions>(configuration.GetSection(ClientInfoOptions.SectionName));
+        services.AddScoped<IRequestContext, HttpRequestContext>();
+
+        // Behind a proxy the connection comes from the proxy, not from the user. The middleware swaps
+        // in the address the proxy reports, but only for the proxies listed in the configuration.
+        // (The machine itself is always trusted, which is what a proxy on the same host needs.)
+        services.AddOptions<ForwardedHeadersOptions>()
+            .Configure<IOptions<ClientInfoOptions>>((forwarded, clientInfoOptions) =>
+            {
+                var clientInfo = clientInfoOptions.Value;
+
+                forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                forwarded.ForwardLimit = clientInfo.ForwardLimit;
+
+                foreach (var proxy in clientInfo.KnownProxies)
+                {
+                    forwarded.KnownProxies.Add(IPAddress.Parse(proxy));
+                }
+
+                foreach (var network in clientInfo.KnownNetworks)
+                {
+                    forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+                }
+            });
     }
 
     private static void AddJwtAuthentication(this IServiceCollection services)

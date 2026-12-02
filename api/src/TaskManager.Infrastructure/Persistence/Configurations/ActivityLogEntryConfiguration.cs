@@ -40,6 +40,28 @@ internal sealed class ActivityLogEntryConfiguration : IEntityTypeConfiguration<A
             .HasColumnName("actor_name")
             .HasMaxLength(ActivityLogEntry.ActorNameMaxLength);
 
+        builder.Property(entry => entry.IpAddress)
+            .HasColumnName("ip_address")
+            .HasMaxLength(ActivityLogEntry.IpAddressMaxLength);
+
+        builder.Property(entry => entry.UserAgent)
+            .HasColumnName("user_agent")
+            .HasMaxLength(ActivityLogEntry.UserAgentMaxLength);
+
+        builder.Property(entry => entry.Browser)
+            .HasColumnName("browser")
+            .HasMaxLength(ActivityLogEntry.ClientLabelMaxLength);
+
+        builder.Property(entry => entry.OperatingSystem)
+            .HasColumnName("operating_system")
+            .HasMaxLength(ActivityLogEntry.ClientLabelMaxLength);
+
+        builder.Property(entry => entry.DeviceType)
+            .HasColumnName("device_type")
+            .HasMaxLength(ActivityLogEntry.DeviceTypeMaxLength);
+
+        builder.Property(entry => entry.CountryCode).HasColumnName("country_code").HasMaxLength(2);
+
         // The log is always read newest first.
         builder.HasIndex(entry => entry.OccurredAt).IsDescending();
     }

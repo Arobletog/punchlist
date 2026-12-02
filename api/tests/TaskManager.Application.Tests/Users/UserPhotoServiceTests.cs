@@ -32,7 +32,7 @@ public class UserPhotoServiceTests
     [Fact]
     public async Task UploadAsync_WithAPng_StoresItUnderANewKeyAndRemembersTheKey()
     {
-        var result = await _sut.UploadAsync(_user.Id, Upload(PngHeader), CancellationToken.None);
+        var result = await _sut.UploadAsync(_user.Id, Upload(PngHeader), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         _user.PhotoKey.ShouldNotBeNull();
@@ -54,7 +54,7 @@ public class UserPhotoServiceTests
             Arg.Any<string>(),
             Arg.Any<CancellationToken>());
 
-        await _sut.UploadAsync(_user.Id, Upload(JpegHeader), CancellationToken.None);
+        await _sut.UploadAsync(_user.Id, Upload(JpegHeader), TestContext.Current.CancellationToken);
 
         stored.ShouldBe(JpegHeader);
     }
@@ -62,7 +62,7 @@ public class UserPhotoServiceTests
     [Fact]
     public async Task UploadAsync_DerivesTheContentTypeFromTheBytes_NotFromTheClient()
     {
-        await _sut.UploadAsync(_user.Id, Upload(JpegHeader), CancellationToken.None);
+        await _sut.UploadAsync(_user.Id, Upload(JpegHeader), TestContext.Current.CancellationToken);
 
         _user.PhotoKey!.ShouldEndWith(".jpg");
         await _fileStorage.Received(1).UploadAsync(
@@ -74,7 +74,7 @@ public class UserPhotoServiceTests
     {
         _user.SetPhoto("users/jane/old.jpg");
 
-        await _sut.UploadAsync(_user.Id, Upload(PngHeader), CancellationToken.None);
+        await _sut.UploadAsync(_user.Id, Upload(PngHeader), TestContext.Current.CancellationToken);
 
         _user.PhotoKey.ShouldNotBe("users/jane/old.jpg");
         Received.InOrder(() =>
@@ -91,7 +91,7 @@ public class UserPhotoServiceTests
         _fileStorage.DeleteAsync("users/jane/old.jpg", Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("storage hiccup"));
 
-        var result = await _sut.UploadAsync(_user.Id, Upload(PngHeader), CancellationToken.None);
+        var result = await _sut.UploadAsync(_user.Id, Upload(PngHeader), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
     }
@@ -101,17 +101,17 @@ public class UserPhotoServiceTests
     {
         var script = "<script>alert(1)</script>"u8.ToArray();
 
-        var result = await _sut.UploadAsync(_user.Id, Upload(script), CancellationToken.None);
+        var result = await _sut.UploadAsync(_user.Id, Upload(script), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.PhotoFormatNotSupported);
         _user.PhotoKey.ShouldBeNull();
-        await _fileStorage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, default);
+        await _fileStorage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task UploadAsync_WithAnEmptyFile_IsRejected()
     {
-        var result = await _sut.UploadAsync(_user.Id, Upload([]), CancellationToken.None);
+        var result = await _sut.UploadAsync(_user.Id, Upload([]), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.PhotoEmpty);
     }
@@ -122,7 +122,7 @@ public class UserPhotoServiceTests
         var content = Substitute.For<Stream>();
 
         var result = await _sut.UploadAsync(
-            _user.Id, new PhotoUpload(content, PhotoRules.MaxSizeBytes + 1), CancellationToken.None);
+            _user.Id, new PhotoUpload(content, PhotoRules.MaxSizeBytes + 1), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.PhotoTooLarge);
         content.ReceivedCalls().ShouldBeEmpty();
@@ -135,19 +135,19 @@ public class UserPhotoServiceTests
         PngHeader.CopyTo(oversized, 0);
 
         var result = await _sut.UploadAsync(
-            _user.Id, new PhotoUpload(new MemoryStream(oversized), Length: 100), CancellationToken.None);
+            _user.Id, new PhotoUpload(new MemoryStream(oversized), Length: 100), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.PhotoTooLarge);
-        await _fileStorage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, default);
+        await _fileStorage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task UploadAsync_ForAnotherUser_IsForbiddenForRegularUsers()
     {
-        var result = await _sut.UploadAsync(Guid.NewGuid(), Upload(PngHeader), CancellationToken.None);
+        var result = await _sut.UploadAsync(Guid.NewGuid(), Upload(PngHeader), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotAllowed);
-        await _fileStorage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, default);
+        await _fileStorage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class UserPhotoServiceTests
         _users.GetByIdAsync(other.Id, Arg.Any<CancellationToken>()).Returns(other);
         _currentUser.IsAdmin.Returns(true);
 
-        var result = await _sut.UploadAsync(other.Id, Upload(PngHeader), CancellationToken.None);
+        var result = await _sut.UploadAsync(other.Id, Upload(PngHeader), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         other.PhotoKey.ShouldNotBeNull();
@@ -168,7 +168,7 @@ public class UserPhotoServiceTests
     {
         _currentUser.IsAdmin.Returns(true);
 
-        var result = await _sut.UploadAsync(Guid.NewGuid(), Upload(PngHeader), CancellationToken.None);
+        var result = await _sut.UploadAsync(Guid.NewGuid(), Upload(PngHeader), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotFound);
     }
@@ -178,7 +178,7 @@ public class UserPhotoServiceTests
     {
         _user.SetPhoto("users/jane/photo.jpg");
 
-        var result = await _sut.RemoveAsync(_user.Id, CancellationToken.None);
+        var result = await _sut.RemoveAsync(_user.Id, TestContext.Current.CancellationToken);
 
         result.Value!.PhotoVersion.ShouldBeNull();
         _user.PhotoKey.ShouldBeNull();
@@ -189,7 +189,7 @@ public class UserPhotoServiceTests
     [Fact]
     public async Task RemoveAsync_ForAnotherUser_IsForbiddenForRegularUsers()
     {
-        var result = await _sut.RemoveAsync(Guid.NewGuid(), CancellationToken.None);
+        var result = await _sut.RemoveAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotAllowed);
     }
@@ -201,7 +201,7 @@ public class UserPhotoServiceTests
         _user.SetPhoto("users/jane/photo.png");
         _fileStorage.OpenReadAsync("users/jane/photo.png", Arg.Any<CancellationToken>()).Returns(file);
 
-        var result = await _sut.OpenAsync(_user.Id, CancellationToken.None);
+        var result = await _sut.OpenAsync(_user.Id, TestContext.Current.CancellationToken);
 
         result.Value.ShouldBe(file);
     }
@@ -209,8 +209,8 @@ public class UserPhotoServiceTests
     [Fact]
     public async Task OpenAsync_WhenUserHasNoPhoto_OrDoesNotExist_ReturnsNotFound()
     {
-        (await _sut.OpenAsync(_user.Id, CancellationToken.None)).Error.ShouldBe(UserErrors.PhotoNotFound);
-        (await _sut.OpenAsync(Guid.NewGuid(), CancellationToken.None)).Error.ShouldBe(UserErrors.PhotoNotFound);
+        (await _sut.OpenAsync(_user.Id, TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.PhotoNotFound);
+        (await _sut.OpenAsync(Guid.NewGuid(), TestContext.Current.CancellationToken)).Error.ShouldBe(UserErrors.PhotoNotFound);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public class UserPhotoServiceTests
     {
         _user.SetPhoto("users/jane/lost.png");
 
-        var result = await _sut.OpenAsync(_user.Id, CancellationToken.None);
+        var result = await _sut.OpenAsync(_user.Id, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.PhotoNotFound);
     }

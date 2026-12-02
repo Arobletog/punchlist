@@ -22,7 +22,7 @@ public sealed class TaskRepositoryTests : IDisposable
         await SaveAsync(task);
 
         await using var context = _database.CreateContext();
-        var loaded = await new TaskRepository(context).GetByIdAsync(task.Id, CancellationToken.None);
+        var loaded = await new TaskRepository(context).GetByIdAsync(task.Id, TestContext.Current.CancellationToken);
 
         loaded.ShouldNotBeNull();
         loaded.Title.ShouldBe("Write report");
@@ -37,7 +37,7 @@ public sealed class TaskRepositoryTests : IDisposable
     {
         await using var context = _database.CreateContext();
 
-        var loaded = await new TaskRepository(context).GetByIdAsync(Guid.NewGuid(), CancellationToken.None);
+        var loaded = await new TaskRepository(context).GetByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         loaded.ShouldBeNull();
     }
@@ -52,7 +52,7 @@ public sealed class TaskRepositoryTests : IDisposable
             TaskItem.Create(other.Id, "Not mine", null, null));
 
         await using var context = _database.CreateContext();
-        var tasks = await new TaskRepository(context).ListByOwnerAsync(owner.Id, null, CancellationToken.None);
+        var tasks = await new TaskRepository(context).ListByOwnerAsync(owner.Id, null, TestContext.Current.CancellationToken);
 
         tasks.ShouldHaveSingleItem().Title.ShouldBe("Mine");
     }
@@ -67,7 +67,7 @@ public sealed class TaskRepositoryTests : IDisposable
 
         await using var context = _database.CreateContext();
         var tasks = await new TaskRepository(context)
-            .ListByOwnerAsync(owner.Id, TaskItemStatus.Completed, CancellationToken.None);
+            .ListByOwnerAsync(owner.Id, TaskItemStatus.Completed, TestContext.Current.CancellationToken);
 
         tasks.ShouldHaveSingleItem().Title.ShouldBe("Done");
     }
@@ -84,7 +84,7 @@ public sealed class TaskRepositoryTests : IDisposable
         await SaveAsync(TaskItem.Create(owner.Id, "No date, newer", null, null));
 
         await using var context = _database.CreateContext();
-        var tasks = await new TaskRepository(context).ListByOwnerAsync(owner.Id, null, CancellationToken.None);
+        var tasks = await new TaskRepository(context).ListByOwnerAsync(owner.Id, null, TestContext.Current.CancellationToken);
 
         tasks.Select(task => task.Title).ShouldBe(["Due sooner", "Due later", "No date, newer", "No date, older"]);
     }
@@ -98,13 +98,13 @@ public sealed class TaskRepositoryTests : IDisposable
 
         await using (var context = _database.CreateContext())
         {
-            var tracked = await new TaskRepository(context).GetByIdAsync(task.Id, CancellationToken.None);
+            var tracked = await new TaskRepository(context).GetByIdAsync(task.Id, TestContext.Current.CancellationToken);
             tracked!.UpdateDetails("New title", "Details", null);
-            await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+            await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var verifyContext = _database.CreateContext();
-        var reloaded = await verifyContext.Tasks.SingleAsync(saved => saved.Id == task.Id);
+        var reloaded = await verifyContext.Tasks.SingleAsync(saved => saved.Id == task.Id, TestContext.Current.CancellationToken);
         reloaded.Title.ShouldBe("New title");
         reloaded.Description.ShouldBe("Details");
     }
@@ -119,13 +119,13 @@ public sealed class TaskRepositoryTests : IDisposable
         await using (var context = _database.CreateContext())
         {
             var repository = new TaskRepository(context);
-            var tracked = await repository.GetByIdAsync(task.Id, CancellationToken.None);
+            var tracked = await repository.GetByIdAsync(task.Id, TestContext.Current.CancellationToken);
             repository.Remove(tracked!);
-            await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+            await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var verifyContext = _database.CreateContext();
-        (await verifyContext.Tasks.AnyAsync()).ShouldBeFalse();
+        (await verifyContext.Tasks.AnyAsync(TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -146,6 +146,6 @@ public sealed class TaskRepositoryTests : IDisposable
             repository.Add(task);
         }
 
-        await new UnitOfWork(context).SaveChangesAsync(CancellationToken.None);
+        await new UnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

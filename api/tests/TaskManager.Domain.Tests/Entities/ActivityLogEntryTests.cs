@@ -71,7 +71,7 @@ public class ActivityLogEntryTests
     {
         var user = User.Create("jane@example.com", "Jane Doe", "hash");
 
-        var entry = ActivityLogEntry.SignedIn(user, Now);
+        var entry = ActivityLogEntry.SignedIn(user.Id, user.Email, Now);
 
         entry.Action.ShouldBe(ActivityAction.SignedIn);
         entry.EntityType.ShouldBe("User");
@@ -82,12 +82,63 @@ public class ActivityLogEntryTests
     }
 
     [Fact]
-    public void Entities_SayHowTheActivityLogShouldDescribeThem()
+    public void Create_KeepsWhereTheActionCameFrom()
     {
-        var user = User.Create("jane@example.com", "Jane Doe", "hash");
-        var task = TaskItem.Create(user.Id, "Write report", null, null);
+        var client = new ActivityClient("203.0.113.7", "Mozilla/5.0 ...", "Chrome 131", "Windows 10/11", "Desktop", "cr");
 
-        (user.ActivityEntityType, user.ActivityLabel()).ShouldBe(("User", "jane@example.com"));
-        (task.ActivityEntityType, task.ActivityLabel()).ShouldBe(("Task", "Write report"));
+        var entry = ActivityLogEntry.Create(
+            ActivityAction.Created, "Task", Guid.NewGuid(), "Write report", null, null, null, Now, client);
+
+        entry.IpAddress.ShouldBe("203.0.113.7");
+        entry.UserAgent.ShouldBe("Mozilla/5.0 ...");
+        entry.Browser.ShouldBe("Chrome 131");
+        entry.OperatingSystem.ShouldBe("Windows 10/11");
+        entry.DeviceType.ShouldBe("Desktop");
+        entry.CountryCode.ShouldBe("CR");
+    }
+
+    [Fact]
+    public void Create_WithoutClientDetails_LeavesThemEmpty()
+    {
+        var entry = ActivityLogEntry.Create(ActivityAction.Created, "Task", null, "Seeded", null, null, null, Now);
+
+        entry.IpAddress.ShouldBeNull();
+        entry.Browser.ShouldBeNull();
+        entry.CountryCode.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("USA")]
+    [InlineData("1A")]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Create_IgnoresACountryThatIsNotATwoLetterCode(string country)
+    {
+        var client = ActivityClient.Unknown with { CountryCode = country };
+
+        var entry = ActivityLogEntry.Create(ActivityAction.Created, "Task", null, "x", null, null, null, Now, client);
+
+        entry.CountryCode.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Create_ShortensAnOverlongUserAgent_InsteadOfFailing()
+    {
+        var client = ActivityClient.Unknown with { UserAgent = new string('u', 2000) };
+
+        var entry = ActivityLogEntry.Create(ActivityAction.Created, "Task", null, "x", null, null, null, Now, client);
+
+        entry.UserAgent!.Length.ShouldBe(ActivityLogEntry.UserAgentMaxLength);
+    }
+
+    [Fact]
+    public void SignedIn_KeepsTheClientDetails()
+    {
+        var client = ActivityClient.Unknown with { IpAddress = "203.0.113.7", CountryCode = "US" };
+
+        var entry = ActivityLogEntry.SignedIn(Guid.NewGuid(), "jane@example.com", Now, client);
+
+        entry.IpAddress.ShouldBe("203.0.113.7");
+        entry.CountryCode.ShouldBe("US");
     }
 }

@@ -27,7 +27,7 @@ public class S3FileStorageTests
     {
         using var content = new MemoryStream([1, 2, 3]);
 
-        await _sut.UploadAsync(Key, content, "image/png", CancellationToken.None);
+        await _sut.UploadAsync(Key, content, "image/png", TestContext.Current.CancellationToken);
 
         await _client.Received(1).PutObjectAsync(
             Arg.Is<PutObjectRequest>(request =>
@@ -47,7 +47,7 @@ public class S3FileStorageTests
         response.Headers.ContentType = "image/png";
         _client.GetObjectAsync(Bucket, Key, Arg.Any<CancellationToken>()).Returns(response);
 
-        var file = await _sut.OpenReadAsync(Key, CancellationToken.None);
+        var file = await _sut.OpenReadAsync(Key, TestContext.Current.CancellationToken);
 
         file.ShouldNotBeNull();
         file.Content.ShouldBeSameAs(stream);
@@ -60,7 +60,7 @@ public class S3FileStorageTests
         _client.GetObjectAsync(Bucket, Key, Arg.Any<CancellationToken>())
             .ThrowsAsync(new AmazonS3Exception("Not found") { StatusCode = HttpStatusCode.NotFound });
 
-        (await _sut.OpenReadAsync(Key, CancellationToken.None)).ShouldBeNull();
+        (await _sut.OpenReadAsync(Key, TestContext.Current.CancellationToken)).ShouldBeNull();
     }
 
     [Fact]
@@ -69,13 +69,13 @@ public class S3FileStorageTests
         _client.GetObjectAsync(Bucket, Key, Arg.Any<CancellationToken>())
             .ThrowsAsync(new AmazonS3Exception("Access denied") { StatusCode = HttpStatusCode.Forbidden });
 
-        await Should.ThrowAsync<AmazonS3Exception>(() => _sut.OpenReadAsync(Key, CancellationToken.None));
+        await Should.ThrowAsync<AmazonS3Exception>(() => _sut.OpenReadAsync(Key, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task DeleteAsync_DeletesTheObjectFromTheBucket()
     {
-        await _sut.DeleteAsync(Key, CancellationToken.None);
+        await _sut.DeleteAsync(Key, TestContext.Current.CancellationToken);
 
         await _client.Received(1).DeleteObjectAsync(Bucket, Key, Arg.Any<CancellationToken>());
     }

@@ -35,10 +35,6 @@ public sealed class User : AuditableEntity
 
     public bool IsAdmin => Role == UserRole.Admin;
 
-    public override string ActivityEntityType => "User";
-
-    public override string ActivityLabel() => Email;
-
     public static User Create(string email, string fullName, string passwordHash, UserRole role = UserRole.User)
     {
         return new User

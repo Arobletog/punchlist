@@ -22,10 +22,6 @@ public sealed class TaskItem : AuditableEntity
 
     public bool IsOwnedBy(Guid userId) => OwnerId == userId;
 
-    public override string ActivityEntityType => "Task";
-
-    public override string ActivityLabel() => Title;
-
     public static TaskItem Create(Guid ownerId, string title, string? description, DateOnly? dueDate)
     {
         if (ownerId == Guid.Empty)

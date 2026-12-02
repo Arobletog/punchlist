@@ -39,7 +39,7 @@ public class EmailConfirmationFlowTests
     [Fact]
     public async Task SendAsync_EmailsTheToken()
     {
-        await _sut.SendAsync(_user, "secret", CancellationToken.None);
+        await _sut.SendAsync(_user, "secret", TestContext.Current.CancellationToken);
 
         await _emailSender.Received(1).SendEmailConfirmationAsync(_user, "secret", Arg.Any<CancellationToken>());
     }
@@ -50,7 +50,7 @@ public class EmailConfirmationFlowTests
         _emailSender.SendEmailConfirmationAsync(_user, "secret", Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("SMTP server is down"));
 
-        await Should.NotThrowAsync(() => _sut.SendAsync(_user, "secret", CancellationToken.None));
+        await Should.NotThrowAsync(() => _sut.SendAsync(_user, "secret", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -59,6 +59,6 @@ public class EmailConfirmationFlowTests
         _emailSender.SendEmailConfirmationAsync(_user, "secret", Arg.Any<CancellationToken>())
             .ThrowsAsync(new OperationCanceledException());
 
-        await Should.ThrowAsync<OperationCanceledException>(() => _sut.SendAsync(_user, "secret", CancellationToken.None));
+        await Should.ThrowAsync<OperationCanceledException>(() => _sut.SendAsync(_user, "secret", TestContext.Current.CancellationToken));
     }
 }

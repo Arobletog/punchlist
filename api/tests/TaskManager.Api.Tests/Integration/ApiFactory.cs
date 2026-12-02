@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Web;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -32,6 +34,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public const string Password = "Secret123";
 
+    /// <summary>
+    /// The address every test request appears to come from. The in-memory test server has no real
+    /// connections, so without this the API would see no address at all. It is a public address
+    /// (from a range reserved for documentation), like a real visitor's.
+    /// </summary>
+    public const string RemoteAddress = "198.51.100.20";
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -50,6 +59,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-0123456789-abcdef");
         builder.UseSetting("Email:Host", "smtp.invalid");
 
+        // Keep the test output to the test results: only real errors from the hosted API are shown.
+        builder.UseSetting("Logging:LogLevel:Default", "Error");
+        builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Error");
+
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
@@ -61,6 +74,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IFileStorage>();
             services.AddSingleton<IFileStorage>(Storage);
+
+            services.AddSingleton<IStartupFilter>(new RemoteAddressFilter(IPAddress.Parse(RemoteAddress)));
         });
     }
 
@@ -137,6 +152,21 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 }
 
 public sealed record TestUser(HttpClient Client, Guid Id, string Email);
+
+/// <summary>Gives every request a connection address, before anything else in the pipeline runs.</summary>
+internal sealed class RemoteAddressFilter(IPAddress address) : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextMiddleware) =>
+        {
+            context.Connection.RemoteIpAddress = address;
+            return nextMiddleware(context);
+        });
+
+        next(app);
+    };
+}
 
 /// <summary>Keeps the emails the API "sends" so tests can read them like a user reads their inbox.</summary>
 public sealed class EmailOutbox : IEmailSender

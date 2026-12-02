@@ -5,17 +5,19 @@ still open before a job gets signed off, which is pretty much what a task list i
 
 - **API**: .NET 11, ASP.NET Core, EF Core, PostgreSQL, Clean Architecture
 - **Web app**: Angular 22, Bootstrap 5
-- **Tests**: 320 on the backend (xUnit), 209 on the frontend (Vitest)
+- **Tests**: 381 on the backend (xUnit), 245 on the frontend (Vitest)
 
 What it does:
 
 - Sign up, confirm your email, sign in
 - Create, edit, complete, filter and delete your own tasks
 - Upload a profile photo (stored in S3 or Azure Blob Storage)
-- Administrators manage users and can read an activity log of who did what
+- Administrators manage users and can read an activity log: who did what, when, and from which
+  address, country, browser and device
 - Works from a phone up to a wide monitor
 
 How it is put together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), with diagrams.
+The activity log, and how to reuse it in another app, is in [docs/ACTIVITY_LOG.md](docs/ACTIVITY_LOG.md).
 The write-up for the "Generative AI tools" part of the exercise is in [docs/GENAI.md](docs/GENAI.md).
 
 ## User story
@@ -137,6 +139,7 @@ app/
     layout/                     the side menu and page frame
 docs/
   ARCHITECTURE.md               diagrams and design notes
+  ACTIVITY_LOG.md               the activity log and how to reuse it
   GENAI.md                      the generative AI section of the exercise
 ```
 
@@ -162,6 +165,13 @@ dotnet user-secrets set "Email:Password" "<api key>" --project src/TaskManager.A
 $env:Email__Host = "smtp.sendgrid.net"; $env:Email__Port = "587"; $env:Email__UseTls = "true"
 $env:Email__Username = "apikey"; $env:Email__FromAddress = "<a verified sender>"
 ```
+
+**Run behind a proxy, or show countries in the activity log**
+
+Locally the log shows "Local network", because every request comes from your own machine. Behind a
+proxy, list it under `ClientInfo:KnownProxies` so the visitor's real address is recorded, and set
+`ClientInfo:CountryHeader` (for a CDN) or `GeoIp:DatabasePath` (for a MaxMind database file) to get
+countries and flags. Details in [docs/ACTIVITY_LOG.md](docs/ACTIVITY_LOG.md).
 
 **Secrets**
 

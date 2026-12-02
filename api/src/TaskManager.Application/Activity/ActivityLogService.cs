@@ -25,7 +25,13 @@ public sealed record ActivityLogDto(
     string Summary,
     string? Changes,
     Guid? ActorId,
-    string? ActorName)
+    string? ActorName,
+    string? IpAddress,
+    string? Browser,
+    string? OperatingSystem,
+    string? DeviceType,
+    string? CountryCode,
+    string? UserAgent)
 {
     public static ActivityLogDto FromEntity(ActivityLogEntry entry) => new(
         entry.Id,
@@ -36,7 +42,13 @@ public sealed record ActivityLogDto(
         entry.Summary,
         entry.Changes,
         entry.ActorId,
-        entry.ActorName);
+        entry.ActorName,
+        entry.IpAddress,
+        entry.Browser,
+        entry.OperatingSystem,
+        entry.DeviceType,
+        entry.CountryCode,
+        entry.UserAgent);
 }
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)

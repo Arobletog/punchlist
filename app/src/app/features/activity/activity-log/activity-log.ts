@@ -1,53 +1,48 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../../core/http/api-error';
-import {
-  ACTIVITY_ACTIONS,
-  ACTIVITY_ACTION_LABELS,
-  ACTIVITY_ENTITY_TYPES,
-  ActivityAction,
-  ActivityApi,
-  ActivityEntry,
-  PagedResult,
-  describeActivity,
-} from '../data/activity';
+import { ActivityFilter, ActivityLogView, ActivityRecord, NO_ACTIVITY_FILTER } from '../../../shared/activity-log';
+import { ACTIVITY_ENTITY_TYPES, ActivityApi, PagedResult } from '../data/activity';
 
 const PAGE_SIZE = 20;
 
-const ACTION_ICONS: Record<ActivityAction, string> = {
-  Created: 'bi-plus-lg',
-  Updated: 'bi-pencil',
-  Deleted: 'bi-trash3',
-  SignedIn: 'bi-box-arrow-in-right',
-};
-
-/** The activity log: who created, changed or deleted what, and who signed in. Administrators only. */
+/**
+ * The activity log page (administrators only). It loads the data and holds the page and filter;
+ * everything visible is the shared `ActivityLogView`.
+ */
 @Component({
   selector: 'app-activity-log',
-  imports: [DatePipe],
+  imports: [ActivityLogView],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './activity-log.html',
+  template: `
+    <section class="mb-4">
+      <p class="eyebrow mb-1">Administration</p>
+      <h1 class="page-title">Activity log</h1>
+    </section>
+
+    <app-activity-log-view
+      [entries]="result()?.items ?? null"
+      [totalCount]="result()?.totalCount ?? 0"
+      [page]="result()?.page ?? 1"
+      [totalPages]="result()?.totalPages ?? 1"
+      [loading]="loading()"
+      [error]="loadError()"
+      [filter]="filter()"
+      [entityTypes]="entityTypes"
+      (filterChange)="applyFilter($event)"
+      (pageChange)="load($event)"
+      (refresh)="load(result()?.page ?? 1)"
+    />
+  `,
 })
 export class ActivityLog {
   private readonly api = inject(ActivityApi);
 
-  protected readonly actions = ACTIVITY_ACTIONS;
-  protected readonly actionLabels = ACTIVITY_ACTION_LABELS;
   protected readonly entityTypes = ACTIVITY_ENTITY_TYPES;
-  protected readonly icons = ACTION_ICONS;
-
-  protected readonly action = signal<ActivityAction | null>(null);
-  protected readonly entityType = signal<string | null>(null);
-
-  protected readonly result = signal<PagedResult<ActivityEntry> | null>(null);
+  protected readonly filter = signal<ActivityFilter>(NO_ACTIVITY_FILTER);
+  protected readonly result = signal<PagedResult<ActivityRecord> | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-
-  protected readonly rows = computed(() =>
-    (this.result()?.items ?? []).map((entry) => ({ entry, sentence: describeActivity(entry) })),
-  );
-  protected readonly hasFilters = computed(() => this.action() !== null || this.entityType() !== null);
 
   /** Ignores the answer of a request that was overtaken by a newer one (fast filter changes). */
   private latestRequest = 0;
@@ -56,24 +51,9 @@ export class ActivityLog {
     void this.load(1);
   }
 
-  protected setAction(value: string): void {
-    this.action.set((value || null) as ActivityAction | null);
+  protected applyFilter(filter: ActivityFilter): void {
+    this.filter.set(filter);
     void this.load(1);
-  }
-
-  protected setEntityType(value: string): void {
-    this.entityType.set(value || null);
-    void this.load(1);
-  }
-
-  protected clearFilters(): void {
-    this.action.set(null);
-    this.entityType.set(null);
-    void this.load(1);
-  }
-
-  protected refresh(): Promise<void> {
-    return this.load(this.result()?.page ?? 1);
   }
 
   protected async load(page: number): Promise<void> {
@@ -83,9 +63,7 @@ export class ActivityLog {
     this.loadError.set(null);
 
     try {
-      const result = await firstValueFrom(
-        this.api.list({ page, pageSize: PAGE_SIZE, action: this.action(), entityType: this.entityType() }),
-      );
+      const result = await firstValueFrom(this.api.list({ page, pageSize: PAGE_SIZE, ...this.filter() }));
 
       if (request === this.latestRequest) {
         this.result.set(result);

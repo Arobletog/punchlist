@@ -45,9 +45,9 @@ public sealed class AuditStampingTests : IDisposable
         _database.CurrentUser.UserIdOrNull = editor.Id;
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id);
+            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id, TestContext.Current.CancellationToken);
             tracked.ChangeStatus(TaskItemStatus.Completed);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         var reloaded = await ReloadTaskAsync(task.Id);
@@ -66,10 +66,10 @@ public sealed class AuditStampingTests : IDisposable
         _database.Clock.Advance(TimeSpan.FromHours(3));
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id);
+            var tracked = await context.Tasks.SingleAsync(saved => saved.Id == task.Id, TestContext.Current.CancellationToken);
             tracked.ChangeStatus(tracked.Status);
             tracked.UpdateDetails(tracked.Title, tracked.Description, tracked.DueDate);
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         (await ReloadTaskAsync(task.Id)).ModifiedAt.ShouldBeNull();
@@ -82,7 +82,7 @@ public sealed class AuditStampingTests : IDisposable
         var user = await _database.AddUserAsync();
 
         await using var context = _database.CreateContext();
-        var saved = await context.Users.SingleAsync(stored => stored.Id == user.Id);
+        var saved = await context.Users.SingleAsync(stored => stored.Id == user.Id, TestContext.Current.CancellationToken);
         saved.CreatedAt.ShouldBe(Now);
         saved.CreatedBy.ShouldBeNull();
     }
@@ -97,13 +97,13 @@ public sealed class AuditStampingTests : IDisposable
         _database.CurrentUser.UserIdOrNull = admin.Id;
         await using (var context = _database.CreateContext())
         {
-            var tracked = await context.Users.SingleAsync(stored => stored.Id == user.Id);
+            var tracked = await context.Users.SingleAsync(stored => stored.Id == user.Id, TestContext.Current.CancellationToken);
             tracked.Rename("Renamed By Admin");
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var verifyContext = _database.CreateContext();
-        var reloaded = await verifyContext.Users.SingleAsync(stored => stored.Id == user.Id);
+        var reloaded = await verifyContext.Users.SingleAsync(stored => stored.Id == user.Id, TestContext.Current.CancellationToken);
         reloaded.ModifiedAt.ShouldBe(Now.AddDays(1));
         reloaded.ModifiedBy.ShouldBe(admin.Id);
     }
@@ -120,7 +120,7 @@ public sealed class AuditStampingTests : IDisposable
         }
 
         await using var verifyContext = _database.CreateContext();
-        (await verifyContext.Users.SingleAsync()).CreatedAt.ShouldBe(Now);
+        (await verifyContext.Users.SingleAsync(TestContext.Current.CancellationToken)).CreatedAt.ShouldBe(Now);
     }
 
     [Fact]
@@ -134,11 +134,11 @@ public sealed class AuditStampingTests : IDisposable
             context.Tasks.AddRange(
                 TaskItem.Create(author.Id, "First", null, null),
                 TaskItem.Create(author.Id, "Second", null, null));
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await using var verifyContext = _database.CreateContext();
-        var tasks = await verifyContext.Tasks.ToListAsync();
+        var tasks = await verifyContext.Tasks.ToListAsync(TestContext.Current.CancellationToken);
         tasks.Count.ShouldBe(2);
         tasks.ShouldAllBe(task => task.CreatedAt == Now && task.CreatedBy == author.Id);
     }

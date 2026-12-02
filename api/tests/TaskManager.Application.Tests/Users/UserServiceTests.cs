@@ -24,7 +24,7 @@ public class UserServiceTests
         var user = SignedInUser();
         user.SetPhoto("users/abc/version-1.jpg");
 
-        var result = await _sut.GetCurrentAsync(CancellationToken.None);
+        var result = await _sut.GetCurrentAsync(TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(new UserDto(
@@ -36,7 +36,7 @@ public class UserServiceTests
     {
         _currentUser.UserId.Returns(Guid.NewGuid());
 
-        var result = await _sut.GetCurrentAsync(CancellationToken.None);
+        var result = await _sut.GetCurrentAsync(TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotFound);
     }
@@ -46,7 +46,7 @@ public class UserServiceTests
     {
         var user = SignedInUser();
 
-        var result = await _sut.UpdateCurrentAsync(new UpdateProfileRequest("  Jane Smith "), CancellationToken.None);
+        var result = await _sut.UpdateCurrentAsync(new UpdateProfileRequest("  Jane Smith "), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.FullName.ShouldBe("Jane Smith");
@@ -61,7 +61,7 @@ public class UserServiceTests
     {
         var user = SignedInUser();
 
-        var result = await _sut.UpdateCurrentAsync(new UpdateProfileRequest(fullName), CancellationToken.None);
+        var result = await _sut.UpdateCurrentAsync(new UpdateProfileRequest(fullName), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.ValidationErrors!.ShouldContainKey(nameof(UpdateProfileRequest.FullName));
@@ -74,7 +74,7 @@ public class UserServiceTests
     {
         _currentUser.UserId.Returns(Guid.NewGuid());
 
-        var result = await _sut.UpdateCurrentAsync(new UpdateProfileRequest("Jane"), CancellationToken.None);
+        var result = await _sut.UpdateCurrentAsync(new UpdateProfileRequest("Jane"), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(UserErrors.NotFound);
     }

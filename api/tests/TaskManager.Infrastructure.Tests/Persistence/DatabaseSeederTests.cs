@@ -20,10 +20,10 @@ public sealed class DatabaseSeederTests : IDisposable
         await SeedAsync();
 
         await using var context = _database.CreateContext();
-        var user = await context.Users.SingleAsync();
+        var user = await context.Users.SingleAsync(TestContext.Current.CancellationToken);
         user.Email.ShouldBe(DatabaseSeeder.DemoEmail);
         _passwordHasher.Verify(user.PasswordHash, DatabaseSeeder.DemoPassword).ShouldBeTrue();
-        (await context.Tasks.CountAsync(task => task.OwnerId == user.Id)).ShouldBe(4);
+        (await context.Tasks.CountAsync(task => task.OwnerId == user.Id, TestContext.Current.CancellationToken)).ShouldBe(4);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class DatabaseSeederTests : IDisposable
         await SeedAsync();
 
         await using var context = _database.CreateContext();
-        var user = await context.Users.SingleAsync();
+        var user = await context.Users.SingleAsync(TestContext.Current.CancellationToken);
         user.IsAdmin.ShouldBeTrue();
         user.IsEmailConfirmed.ShouldBeTrue();
     }
@@ -45,8 +45,8 @@ public sealed class DatabaseSeederTests : IDisposable
         await SeedAsync();
 
         await using var context = _database.CreateContext();
-        (await context.Users.SingleAsync()).Email.ShouldBe("existing@example.com");
-        (await context.Tasks.AnyAsync()).ShouldBeFalse();
+        (await context.Users.SingleAsync(TestContext.Current.CancellationToken)).Email.ShouldBe("existing@example.com");
+        (await context.Tasks.AnyAsync(TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -55,13 +55,13 @@ public sealed class DatabaseSeederTests : IDisposable
         await using (var context = _database.CreateContext())
         {
             context.Users.Add(User.Create(DatabaseSeeder.DemoEmail, "Demo User", "hashed"));
-            await context.SaveChangesAsync();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await SeedAsync();
 
         await using var verifyContext = _database.CreateContext();
-        var user = await verifyContext.Users.SingleAsync();
+        var user = await verifyContext.Users.SingleAsync(TestContext.Current.CancellationToken);
         user.IsAdmin.ShouldBeTrue();
         user.IsEmailConfirmed.ShouldBeTrue();
     }

@@ -1,5 +1,6 @@
 using FluentValidation;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
 using TaskManager.Application.Common;
 using TaskManager.Application.Users;
 using TaskManager.Domain.Entities;
@@ -21,6 +22,7 @@ public interface IAuthService
 public sealed class AuthService(
     IUserRepository users,
     IActivityLogRepository activityLog,
+    IRequestContext requestContext,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IJwtTokenGenerator tokenGenerator,
@@ -80,7 +82,8 @@ public sealed class AuthService(
         var token = tokenGenerator.Generate(user);
 
         // Data changes are logged automatically when they are saved; a sign-in changes nothing, so it is logged here.
-        activityLog.Add(ActivityLogEntry.SignedIn(user, clock.UtcNow));
+        activityLog.Add(ActivityLogEntry.SignedIn(
+            user.Id, user.Email, clock.UtcNow, ActivityClients.Describe(requestContext.Client)));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new AuthResponse(token.Value, token.ExpiresAtUtc, UserDto.FromEntity(user));

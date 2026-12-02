@@ -1,7 +1,13 @@
+using MaxMind.GeoIP2;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
+using TaskManager.Domain.Entities;
+using TaskManager.Infrastructure.Activity;
 using TaskManager.Infrastructure.Email;
 using TaskManager.Infrastructure.Persistence;
 using TaskManager.Infrastructure.Persistence.Repositories;
@@ -36,10 +42,39 @@ public static class DependencyInjection
         services.AddSingleton<IEmailConfirmationTokenGenerator, EmailConfirmationTokenGenerator>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
+        services.AddActivityLog(configuration);
         services.AddEmail(configuration);
         services.AddFileStorage(configuration);
 
         return services;
+    }
+
+    private static void AddActivityLog(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(TrackedEntities.Configure());
+        services.AddSingleton<ActivityRecorder>();
+
+        services.Configure<GeoIpOptions>(configuration.GetSection(GeoIpOptions.SectionName));
+        services.AddSingleton<IIpCountryLookup>(provider =>
+        {
+            var path = provider.GetRequiredService<IOptions<GeoIpOptions>>().Value.DatabasePath;
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return new NoCountryLookup();
+            }
+
+            if (!File.Exists(path))
+            {
+                provider.GetRequiredService<ILogger<MaxMindCountryLookup>>()
+                    .LogWarning("The country database {Path} was not found; countries will not be looked up.", path);
+
+                return new NoCountryLookup();
+            }
+
+            return new MaxMindCountryLookup(
+                new DatabaseReader(path), provider.GetRequiredService<ILogger<MaxMindCountryLookup>>());
+        });
     }
 
     private static void AddEmail(this IServiceCollection services, IConfiguration configuration)

@@ -42,6 +42,7 @@ import { Avatar } from './avatar';
       <input
         #picker
         type="file"
+        name="photo"
         class="visually-hidden"
         tabindex="-1"
         aria-label="Choose a photo"

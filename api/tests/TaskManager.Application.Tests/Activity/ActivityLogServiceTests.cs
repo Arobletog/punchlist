@@ -30,11 +30,11 @@ public class ActivityLogServiceTests
     {
         _currentUser.IsAdmin.Returns(false);
 
-        var result = await _sut.ListAsync(new ActivityLogQuery(), CancellationToken.None);
+        var result = await _sut.ListAsync(new ActivityLogQuery(), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(ActivityLogErrors.AdminRequired);
         result.Error!.Type.ShouldBe(ErrorType.Forbidden);
-        await _activityLog.DidNotReceiveWithAnyArgs().ListAsync(default!, default);
+        await _activityLog.DidNotReceiveWithAnyArgs().ListAsync(default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class ActivityLogServiceTests
         _activityLog.ListAsync(Arg.Any<ActivityLogFilter>(), Arg.Any<CancellationToken>())
             .Returns(new ActivityLogPage([entry], 51));
 
-        var result = await _sut.ListAsync(new ActivityLogQuery(Page: 2, PageSize: 25), CancellationToken.None);
+        var result = await _sut.ListAsync(new ActivityLogQuery(Page: 2, PageSize: 25), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.Items.ShouldHaveSingleItem().ShouldBe(ActivityLogDto.FromEntity(entry));
@@ -58,7 +58,7 @@ public class ActivityLogServiceTests
     [Fact]
     public async Task ListAsync_ByDefault_AsksForTheFirstPageOfTwentyFiveWithoutFilters()
     {
-        await _sut.ListAsync(new ActivityLogQuery(), CancellationToken.None);
+        await _sut.ListAsync(new ActivityLogQuery(), TestContext.Current.CancellationToken);
 
         await _activityLog.Received(1).ListAsync(
             new ActivityLogFilter(null, null, 1, 25), Arg.Any<CancellationToken>());
@@ -67,8 +67,8 @@ public class ActivityLogServiceTests
     [Fact]
     public async Task ListAsync_PassesTheFiltersOn_TreatingABlankEntityTypeAsNoFilter()
     {
-        await _sut.ListAsync(new ActivityLogQuery(1, 10, ActivityAction.Deleted, " User "), CancellationToken.None);
-        await _sut.ListAsync(new ActivityLogQuery(1, 10, null, "  "), CancellationToken.None);
+        await _sut.ListAsync(new ActivityLogQuery(1, 10, ActivityAction.Deleted, " User "), TestContext.Current.CancellationToken);
+        await _sut.ListAsync(new ActivityLogQuery(1, 10, null, "  "), TestContext.Current.CancellationToken);
 
         await _activityLog.Received(1).ListAsync(
             new ActivityLogFilter(ActivityAction.Deleted, "User", 1, 10), Arg.Any<CancellationToken>());
@@ -82,11 +82,11 @@ public class ActivityLogServiceTests
     [InlineData(1, 101, nameof(ActivityLogQuery.PageSize))]
     public async Task ListAsync_WithAnInvalidPage_ReturnsValidationError(int page, int pageSize, string invalidField)
     {
-        var result = await _sut.ListAsync(new ActivityLogQuery(page, pageSize), CancellationToken.None);
+        var result = await _sut.ListAsync(new ActivityLogQuery(page, pageSize), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.ValidationErrors!.Keys.ShouldBe([invalidField]);
-        await _activityLog.DidNotReceiveWithAnyArgs().ListAsync(default!, default);
+        await _activityLog.DidNotReceiveWithAnyArgs().ListAsync(default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]

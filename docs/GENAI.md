@@ -126,7 +126,7 @@ I treat generated code like a pull request from a fast colleague I have not work
 nothing is accepted because it looks right.
 
 1. **Compile with zero warnings.** Warnings are treated as findings, not noise.
-2. **Run the tests, and read them.** 320 backend and 209 frontend tests pass, but a green suite only
+2. **Run the tests, and read them.** 381 backend and 245 frontend tests pass, but a green suite only
    means something if the tests assert behaviour. I check that each rule in the prompt has a test
    that would fail if the rule were removed, for example
    `UpdateAsync_WhenTaskBelongsToAnotherUser_ReturnsNotFoundAndLeavesTaskUntouched`.

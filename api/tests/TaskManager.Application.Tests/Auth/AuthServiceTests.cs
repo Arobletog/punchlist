@@ -1,6 +1,7 @@
 using NSubstitute;
 using Shouldly;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
 using TaskManager.Application.Auth;
 using TaskManager.Application.Common;
 using TaskManager.Domain.Entities;
@@ -18,6 +19,7 @@ public class AuthServiceTests
 
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IActivityLogRepository _activityLog = Substitute.For<IActivityLogRepository>();
+    private readonly IRequestContext _requestContext = Substitute.For<IRequestContext>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IJwtTokenGenerator _tokenGenerator = Substitute.For<IJwtTokenGenerator>();
@@ -30,6 +32,7 @@ public class AuthServiceTests
     public AuthServiceTests()
     {
         _clock.UtcNow.Returns(Now);
+        _requestContext.Client.Returns(ClientInfo.None);
         _passwordHasher.Hash(Password).Returns("hashed");
         _passwordHasher.Verify("hashed", Password).Returns(true);
         _tokenGenerator.Generate(Arg.Any<User>()).Returns(Token);
@@ -39,6 +42,7 @@ public class AuthServiceTests
         _sut = new AuthService(
             _users,
             _activityLog,
+            _requestContext,
             _unitOfWork,
             _passwordHasher,
             _tokenGenerator,
@@ -56,7 +60,7 @@ public class AuthServiceTests
     {
         var request = new RegisterRequest("Jane@Example.com", "Jane Doe", Password);
 
-        var result = await _sut.RegisterAsync(request, CancellationToken.None);
+        var result = await _sut.RegisterAsync(request, TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.Email.ShouldBe("jane@example.com");
@@ -71,7 +75,7 @@ public class AuthServiceTests
     {
         var request = new RegisterRequest("jane@example.com", "Jane Doe", Password);
 
-        await _sut.RegisterAsync(request, CancellationToken.None);
+        await _sut.RegisterAsync(request, TestContext.Current.CancellationToken);
 
         Received.InOrder(() =>
         {
@@ -84,7 +88,7 @@ public class AuthServiceTests
     [Fact]
     public async Task RegisterAsync_DoesNotSignTheUserIn()
     {
-        await _sut.RegisterAsync(new RegisterRequest("jane@example.com", "Jane Doe", Password), CancellationToken.None);
+        await _sut.RegisterAsync(new RegisterRequest("jane@example.com", "Jane Doe", Password), TestContext.Current.CancellationToken);
 
         _tokenGenerator.DidNotReceive().Generate(Arg.Any<User>());
     }
@@ -95,12 +99,12 @@ public class AuthServiceTests
         _users.ExistsByEmailAsync("jane@example.com", Arg.Any<CancellationToken>()).Returns(true);
         var request = new RegisterRequest("JANE@example.com", "Jane Doe", Password);
 
-        var result = await _sut.RegisterAsync(request, CancellationToken.None);
+        var result = await _sut.RegisterAsync(request, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.EmailAlreadyRegistered);
         _users.DidNotReceive().Add(Arg.Any<User>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -116,7 +120,7 @@ public class AuthServiceTests
         string password,
         string invalidField)
     {
-        var result = await _sut.RegisterAsync(new RegisterRequest(email, fullName, password), CancellationToken.None);
+        var result = await _sut.RegisterAsync(new RegisterRequest(email, fullName, password), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
         result.Error.ValidationErrors!.Keys.ShouldBe([invalidField]);
@@ -128,7 +132,7 @@ public class AuthServiceTests
     {
         var user = ExistingUser(confirmed: true);
 
-        var result = await _sut.LoginAsync(new LoginRequest(" JANE@example.com ", Password), CancellationToken.None);
+        var result = await _sut.LoginAsync(new LoginRequest(" JANE@example.com ", Password), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value!.AccessToken.ShouldBe(Token.Value);
@@ -141,11 +145,28 @@ public class AuthServiceTests
     {
         var user = ExistingUser(confirmed: true);
 
-        await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), CancellationToken.None);
+        await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), TestContext.Current.CancellationToken);
 
         _activityLog.Received(1).Add(Arg.Is<ActivityLogEntry>(entry =>
             entry.Action == ActivityAction.SignedIn && entry.ActorId == user.Id && entry.OccurredAt == Now));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_RecordsWhereTheSignInCameFrom()
+    {
+        ExistingUser(confirmed: true);
+        _requestContext.Client.Returns(new ClientInfo(
+            "203.0.113.7", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Version/17.5 Mobile/15E148 Safari/604.1", "CR"));
+
+        await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), TestContext.Current.CancellationToken);
+
+        _activityLog.Received(1).Add(Arg.Is<ActivityLogEntry>(entry =>
+            entry.IpAddress == "203.0.113.7" &&
+            entry.CountryCode == "CR" &&
+            entry.Browser == "Safari 17" &&
+            entry.OperatingSystem == "iOS 17" &&
+            entry.DeviceType == "Mobile"));
     }
 
     [Theory]
@@ -155,7 +176,7 @@ public class AuthServiceTests
     {
         ExistingUser(confirmed);
 
-        await _sut.LoginAsync(new LoginRequest("jane@example.com", password), CancellationToken.None);
+        await _sut.LoginAsync(new LoginRequest("jane@example.com", password), TestContext.Current.CancellationToken);
 
         _activityLog.DidNotReceive().Add(Arg.Any<ActivityLogEntry>());
     }
@@ -165,7 +186,7 @@ public class AuthServiceTests
     {
         ExistingUser(confirmed: false);
 
-        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), CancellationToken.None);
+        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.EmailNotConfirmed);
         result.Error!.Type.ShouldBe(ErrorType.Forbidden);
@@ -177,7 +198,7 @@ public class AuthServiceTests
     {
         ExistingUser(confirmed: false);
 
-        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", "Wrong123"), CancellationToken.None);
+        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", "Wrong123"), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.InvalidCredentials);
     }
@@ -187,7 +208,7 @@ public class AuthServiceTests
     {
         ExistingUser(confirmed: true);
 
-        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", "Wrong123"), CancellationToken.None);
+        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", "Wrong123"), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.InvalidCredentials);
         _tokenGenerator.DidNotReceive().Generate(Arg.Any<User>());
@@ -196,7 +217,7 @@ public class AuthServiceTests
     [Fact]
     public async Task LoginAsync_WithUnknownEmail_ReturnsSameErrorAsWrongPassword()
     {
-        var result = await _sut.LoginAsync(new LoginRequest("nobody@example.com", Password), CancellationToken.None);
+        var result = await _sut.LoginAsync(new LoginRequest("nobody@example.com", Password), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.InvalidCredentials);
     }
@@ -206,7 +227,7 @@ public class AuthServiceTests
     [InlineData("jane@example.com", "")]
     public async Task LoginAsync_WithMissingFields_ReturnsValidationError(string email, string password)
     {
-        var result = await _sut.LoginAsync(new LoginRequest(email, password), CancellationToken.None);
+        var result = await _sut.LoginAsync(new LoginRequest(email, password), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
     }
@@ -218,7 +239,7 @@ public class AuthServiceTests
         user.IssueEmailConfirmationToken(ConfirmationTokenHash, Now.AddHours(24));
 
         var result = await _sut.ConfirmEmailAsync(
-            new ConfirmEmailRequest(user.Id, ConfirmationToken), CancellationToken.None);
+            new ConfirmEmailRequest(user.Id, ConfirmationToken), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         user.IsEmailConfirmed.ShouldBeTrue();
@@ -232,7 +253,7 @@ public class AuthServiceTests
         user.IssueEmailConfirmationToken(ConfirmationTokenHash, Now.AddHours(24));
         _confirmationTokens.Hash("forged").Returns("forged-hash");
 
-        var result = await _sut.ConfirmEmailAsync(new ConfirmEmailRequest(user.Id, "forged"), CancellationToken.None);
+        var result = await _sut.ConfirmEmailAsync(new ConfirmEmailRequest(user.Id, "forged"), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.InvalidConfirmationLink);
         user.IsEmailConfirmed.ShouldBeFalse();
@@ -246,7 +267,7 @@ public class AuthServiceTests
         user.IssueEmailConfirmationToken(ConfirmationTokenHash, Now.AddMinutes(-1));
 
         var result = await _sut.ConfirmEmailAsync(
-            new ConfirmEmailRequest(user.Id, ConfirmationToken), CancellationToken.None);
+            new ConfirmEmailRequest(user.Id, ConfirmationToken), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.InvalidConfirmationLink);
     }
@@ -255,7 +276,7 @@ public class AuthServiceTests
     public async Task ConfirmEmailAsync_ForAnUnknownUser_ReturnsTheSameErrorAsAWrongToken()
     {
         var result = await _sut.ConfirmEmailAsync(
-            new ConfirmEmailRequest(Guid.NewGuid(), ConfirmationToken), CancellationToken.None);
+            new ConfirmEmailRequest(Guid.NewGuid(), ConfirmationToken), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(AuthErrors.InvalidConfirmationLink);
     }
@@ -263,10 +284,10 @@ public class AuthServiceTests
     [Fact]
     public async Task ConfirmEmailAsync_WithAnEmptyToken_ReturnsValidationError()
     {
-        var result = await _sut.ConfirmEmailAsync(new ConfirmEmailRequest(Guid.NewGuid(), ""), CancellationToken.None);
+        var result = await _sut.ConfirmEmailAsync(new ConfirmEmailRequest(Guid.NewGuid(), ""), TestContext.Current.CancellationToken);
 
         result.Error!.Type.ShouldBe(ErrorType.Validation);
-        await _users.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
+        await _users.DidNotReceiveWithAnyArgs().GetByIdAsync(default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -275,7 +296,7 @@ public class AuthServiceTests
         var user = ExistingUser(confirmed: false);
 
         var result = await _sut.ResendConfirmationAsync(
-            new ResendConfirmationRequest("Jane@example.com"), CancellationToken.None);
+            new ResendConfirmationRequest("Jane@example.com"), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         _emailConfirmation.Received(1).IssueToken(user);
@@ -289,20 +310,20 @@ public class AuthServiceTests
         ExistingUser(confirmed: true);
 
         var result = await _sut.ResendConfirmationAsync(
-            new ResendConfirmationRequest("jane@example.com"), CancellationToken.None);
+            new ResendConfirmationRequest("jane@example.com"), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task ResendConfirmationAsync_ForAnUnknownEmail_SucceedsSoAccountsCannotBeDiscovered()
     {
         var result = await _sut.ResendConfirmationAsync(
-            new ResendConfirmationRequest("nobody@example.com"), CancellationToken.None);
+            new ResendConfirmationRequest("nobody@example.com"), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
     private User ExistingUser(bool confirmed)

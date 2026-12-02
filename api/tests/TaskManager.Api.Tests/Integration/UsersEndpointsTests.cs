@@ -25,7 +25,7 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
 
         // Create
         var createResponse = await admin.Client.PostAsJsonAsync(
-            "/api/users", new CreateUserRequest(email, "Managed User", ApiFactory.Password, UserRole.User), ApiFactory.Json);
+            "/api/users", new CreateUserRequest(email, "Managed User", ApiFactory.Password, UserRole.User), ApiFactory.Json, TestContext.Current.CancellationToken);
         createResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
         var created = await ReadUserAsync(createResponse);
         createResponse.Headers.Location!.AbsolutePath.ShouldBe($"/api/users/{created.Id}");
@@ -33,24 +33,24 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         factory.Emails.SentTo(email).ShouldHaveSingleItem();
 
         // List and read
-        var all = await admin.Client.GetFromJsonAsync<List<UserDto>>("/api/users", ApiFactory.Json);
+        var all = await admin.Client.GetFromJsonAsync<List<UserDto>>("/api/users", ApiFactory.Json, TestContext.Current.CancellationToken);
         all!.ShouldContain(user => user.Id == created.Id);
-        var fetched = await admin.Client.GetFromJsonAsync<UserDto>($"/api/users/{created.Id}", ApiFactory.Json);
+        var fetched = await admin.Client.GetFromJsonAsync<UserDto>($"/api/users/{created.Id}", ApiFactory.Json, TestContext.Current.CancellationToken);
         fetched!.Email.ShouldBe(email);
 
         // Update
         var updateResponse = await admin.Client.PutAsJsonAsync(
             $"/api/users/{created.Id}",
             new UpdateUserRequest(email, "Renamed User", UserRole.Admin, null),
-            ApiFactory.Json);
+            ApiFactory.Json, TestContext.Current.CancellationToken);
         updateResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var updated = await ReadUserAsync(updateResponse);
         updated.FullName.ShouldBe("Renamed User");
         updated.Role.ShouldBe(UserRole.Admin);
 
         // Delete
-        (await admin.Client.DeleteAsync($"/api/users/{created.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await admin.Client.GetAsync($"/api/users/{created.Id}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await admin.Client.DeleteAsync($"/api/users/{created.Id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await admin.Client.GetAsync($"/api/users/{created.Id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -60,16 +60,16 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var anonymous = factory.CreateClient();
         var email = $"invited-{Guid.NewGuid():N}@example.com";
         (await admin.Client.PostAsJsonAsync(
-            "/api/users", new CreateUserRequest(email, "Invited User", ApiFactory.Password, UserRole.User), ApiFactory.Json))
+            "/api/users", new CreateUserRequest(email, "Invited User", ApiFactory.Password, UserRole.User), ApiFactory.Json, TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
         var login = new LoginRequest(email, ApiFactory.Password);
 
-        (await anonymous.PostAsJsonAsync("/api/auth/login", login)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await anonymous.PostAsJsonAsync("/api/auth/login", login, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
-        (await anonymous.PostAsJsonAsync("/api/auth/confirm-email", factory.Emails.ConfirmationRequestFor(email)))
+        (await anonymous.PostAsJsonAsync("/api/auth/confirm-email", factory.Emails.ConfirmationRequestFor(email), TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
 
-        (await anonymous.PostAsJsonAsync("/api/auth/login", login)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await anonymous.PostAsJsonAsync("/api/auth/login", login, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -81,15 +81,15 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var anonymous = factory.CreateClient();
 
         var response = await admin.Client.PutAsJsonAsync(
-            $"/api/users/{user.Id}", new UpdateUserRequest(newEmail, "Test User", UserRole.User, null), ApiFactory.Json);
+            $"/api/users/{user.Id}", new UpdateUserRequest(newEmail, "Test User", UserRole.User, null), ApiFactory.Json, TestContext.Current.CancellationToken);
 
         (await ReadUserAsync(response)).IsEmailConfirmed.ShouldBeFalse();
         var login = new LoginRequest(newEmail, ApiFactory.Password);
-        (await anonymous.PostAsJsonAsync("/api/auth/login", login)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await anonymous.PostAsJsonAsync("/api/auth/login", login, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
-        (await anonymous.PostAsJsonAsync("/api/auth/confirm-email", factory.Emails.ConfirmationRequestFor(newEmail)))
+        (await anonymous.PostAsJsonAsync("/api/auth/confirm-email", factory.Emails.ConfirmationRequestFor(newEmail), TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
-        (await anonymous.PostAsJsonAsync("/api/auth/login", login)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await anonymous.PostAsJsonAsync("/api/auth/login", login, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -100,16 +100,16 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var create = new CreateUserRequest("x@example.com", "X", ApiFactory.Password, UserRole.Admin);
         var update = new UpdateUserRequest(other.Email, "Hacked", UserRole.User, null);
 
-        (await user.Client.GetAsync("/api/users")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await user.Client.GetAsync($"/api/users/{other.Id}")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await user.Client.PostAsJsonAsync("/api/users", create, ApiFactory.Json))
+        (await user.Client.GetAsync("/api/users", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await user.Client.GetAsync($"/api/users/{other.Id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await user.Client.PostAsJsonAsync("/api/users", create, ApiFactory.Json, TestContext.Current.CancellationToken))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await user.Client.PutAsJsonAsync($"/api/users/{other.Id}", update, ApiFactory.Json))
+        (await user.Client.PutAsJsonAsync($"/api/users/{other.Id}", update, ApiFactory.Json, TestContext.Current.CancellationToken))
             .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await user.Client.DeleteAsync($"/api/users/{other.Id}")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await user.Client.DeleteAsync($"/api/users/{other.Id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
         // Nothing happened to the other account.
-        (await other.Client.GetFromJsonAsync<UserDto>("/api/users/me", ApiFactory.Json))!.FullName.ShouldBe("Test User");
+        (await other.Client.GetFromJsonAsync<UserDto>("/api/users/me", ApiFactory.Json, TestContext.Current.CancellationToken))!.FullName.ShouldBe("Test User");
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     {
         var user = await factory.CreateAuthenticatedClientAsync();
 
-        var response = await user.Client.PutAsJsonAsync("/api/users/me", new { fullName = "Sneaky", role = "Admin" });
+        var response = await user.Client.PutAsJsonAsync("/api/users/me", new { fullName = "Sneaky", role = "Admin" }, TestContext.Current.CancellationToken);
 
         var profile = await ReadUserAsync(response);
         profile.FullName.ShouldBe("Sneaky");
@@ -130,8 +130,8 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var admin = await factory.CreateAdminClientAsync();
         var demotion = new UpdateUserRequest(admin.Email, "Test Admin", UserRole.User, null);
 
-        (await admin.Client.DeleteAsync($"/api/users/{admin.Id}")).StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await admin.Client.PutAsJsonAsync($"/api/users/{admin.Id}", demotion, ApiFactory.Json))
+        (await admin.Client.DeleteAsync($"/api/users/{admin.Id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await admin.Client.PutAsJsonAsync($"/api/users/{admin.Id}", demotion, ApiFactory.Json, TestContext.Current.CancellationToken))
             .StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
@@ -140,13 +140,13 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     {
         var admin = await factory.CreateAdminClientAsync();
         var user = await factory.CreateAuthenticatedClientAsync();
-        (await admin.Client.DeleteAsync($"/api/users/{user.Id}")).EnsureSuccessStatusCode();
+        (await admin.Client.DeleteAsync($"/api/users/{user.Id}", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
-        (await user.Client.GetAsync("/api/tasks")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await user.Client.GetAsync("/api/users/me")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await user.Client.GetAsync("/api/tasks", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await user.Client.GetAsync("/api/users/me", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
         // Used to be a 500: the task pointed at an owner that no longer existed.
-        (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Ghost task", null, null)))
+        (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Ghost task", null, null), TestContext.Current.CancellationToken))
             .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
@@ -158,15 +158,15 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var promotion = new UpdateUserRequest(user.Email, "Test User", UserRole.Admin, null);
         var demotion = promotion with { Role = UserRole.User };
 
-        (await user.Client.GetAsync("/api/users")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await user.Client.GetAsync("/api/users", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
-        (await admin.Client.PutAsJsonAsync($"/api/users/{user.Id}", promotion, ApiFactory.Json)).EnsureSuccessStatusCode();
-        (await user.Client.GetAsync("/api/users")).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await user.Client.GetAsync("/api/activity-log")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.Client.PutAsJsonAsync($"/api/users/{user.Id}", promotion, ApiFactory.Json, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await user.Client.GetAsync("/api/users", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await user.Client.GetAsync("/api/activity-log", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        (await admin.Client.PutAsJsonAsync($"/api/users/{user.Id}", demotion, ApiFactory.Json)).EnsureSuccessStatusCode();
-        (await user.Client.GetAsync("/api/users")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await user.Client.GetAsync("/api/activity-log")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.Client.PutAsJsonAsync($"/api/users/{user.Id}", demotion, ApiFactory.Json, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await user.Client.GetAsync("/api/users", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await user.Client.GetAsync("/api/activity-log", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -177,10 +177,10 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var newEmail = $"changed-{Guid.NewGuid():N}@example.com";
 
         (await admin.Client.PutAsJsonAsync(
-            $"/api/users/{user.Id}", new UpdateUserRequest(newEmail, "Test User", UserRole.User, null), ApiFactory.Json))
+            $"/api/users/{user.Id}", new UpdateUserRequest(newEmail, "Test User", UserRole.User, null), ApiFactory.Json, TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
 
-        (await user.Client.GetAsync("/api/tasks")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await user.Client.GetAsync("/api/tasks", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -188,18 +188,18 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     {
         var admin = await factory.CreateAdminClientAsync();
         var user = await factory.CreateAuthenticatedClientAsync();
-        (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Doomed task", null, null)))
+        (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Doomed task", null, null), TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
-        (await user.Client.PutAsync($"/api/users/{user.Id}/photo", PhotoForm(Png))).EnsureSuccessStatusCode();
+        (await user.Client.PutAsync($"/api/users/{user.Id}/photo", PhotoForm(Png), TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
         var photoKey = (await FindUserAsync(user.Id))!.PhotoKey!;
         factory.Storage.Keys.ShouldContain(photoKey);
 
-        (await admin.Client.DeleteAsync($"/api/users/{user.Id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await admin.Client.DeleteAsync($"/api/users/{user.Id}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         factory.Storage.Keys.ShouldNotContain(photoKey);
         using var scope = factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        (await context.Tasks.AnyAsync(task => task.OwnerId == user.Id)).ShouldBeFalse();
+        (await context.Tasks.AnyAsync(task => task.OwnerId == user.Id, TestContext.Current.CancellationToken)).ShouldBeFalse();
     }
 
     [Fact]
@@ -210,26 +210,26 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var photoUrl = $"/api/users/{user.Id}/photo";
 
         // Upload
-        var upload = await user.Client.PutAsync(photoUrl, PhotoForm(Png));
+        var upload = await user.Client.PutAsync(photoUrl, PhotoForm(Png), TestContext.Current.CancellationToken);
         upload.StatusCode.ShouldBe(HttpStatusCode.OK);
         var firstVersion = (await ReadUserAsync(upload)).PhotoVersion;
         firstVersion.ShouldNotBeNull();
 
         // View, as the login page does: no bearer token.
-        var view = await anonymous.GetAsync(photoUrl);
+        var view = await anonymous.GetAsync(photoUrl, TestContext.Current.CancellationToken);
         view.StatusCode.ShouldBe(HttpStatusCode.OK);
         view.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
-        (await view.Content.ReadAsByteArrayAsync()).ShouldBe(Png);
+        (await view.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(Png);
 
         // Replace: a new version, and the old file is gone from the storage.
-        var replace = await user.Client.PutAsync(photoUrl, PhotoForm(Png));
+        var replace = await user.Client.PutAsync(photoUrl, PhotoForm(Png), TestContext.Current.CancellationToken);
         (await ReadUserAsync(replace)).PhotoVersion.ShouldNotBe(firstVersion);
         factory.Storage.Keys.Count(key => key.StartsWith($"users/{user.Id:N}/")).ShouldBe(1);
 
         // Remove
-        var remove = await user.Client.DeleteAsync(photoUrl);
+        var remove = await user.Client.DeleteAsync(photoUrl, TestContext.Current.CancellationToken);
         (await ReadUserAsync(remove)).PhotoVersion.ShouldBeNull();
-        (await anonymous.GetAsync(photoUrl)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await anonymous.GetAsync(photoUrl, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -238,10 +238,10 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var user = await factory.CreateAuthenticatedClientAsync();
         var disguised = PhotoForm("<html><script>alert(1)</script></html>"u8.ToArray(), "image/png", "photo.png");
 
-        var response = await user.Client.PutAsync($"/api/users/{user.Id}/photo", disguised);
+        var response = await user.Client.PutAsync($"/api/users/{user.Id}/photo", disguised, TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).ShouldContain("JPEG, PNG or WebP");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("JPEG, PNG or WebP");
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var tooLarge = new byte[PhotoRules.MaxSizeBytes + 1];
         Png.CopyTo(tooLarge, 0);
 
-        var response = await user.Client.PutAsync($"/api/users/{user.Id}/photo", PhotoForm(tooLarge));
+        var response = await user.Client.PutAsync($"/api/users/{user.Id}/photo", PhotoForm(tooLarge), TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -264,12 +264,12 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var intruder = await factory.CreateAuthenticatedClientAsync();
         var photoUrl = $"/api/users/{owner.Id}/photo";
 
-        (await intruder.Client.PutAsync(photoUrl, PhotoForm(Png))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await intruder.Client.DeleteAsync(photoUrl)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await factory.CreateClient().PutAsync(photoUrl, PhotoForm(Png)))
+        (await intruder.Client.PutAsync(photoUrl, PhotoForm(Png), TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await intruder.Client.DeleteAsync(photoUrl, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await factory.CreateClient().PutAsync(photoUrl, PhotoForm(Png), TestContext.Current.CancellationToken))
             .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
-        (await admin.Client.PutAsync(photoUrl, PhotoForm(Png))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.Client.PutAsync(photoUrl, PhotoForm(Png), TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -278,7 +278,7 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         var admin = await factory.CreateAdminClientAsync();
         var email = $"audited-{Guid.NewGuid():N}@example.com";
         var createResponse = await admin.Client.PostAsJsonAsync(
-            "/api/users", new CreateUserRequest(email, "Audited User", ApiFactory.Password, UserRole.User), ApiFactory.Json);
+            "/api/users", new CreateUserRequest(email, "Audited User", ApiFactory.Password, UserRole.User), ApiFactory.Json, TestContext.Current.CancellationToken);
         var created = await ReadUserAsync(createResponse);
 
         var afterCreate = await FindUserAsync(created.Id);
@@ -287,7 +287,7 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         afterCreate.ModifiedAt.ShouldBeNull();
 
         (await admin.Client.PutAsJsonAsync(
-            $"/api/users/{created.Id}", new UpdateUserRequest(email, "Audited Twice", UserRole.User, null), ApiFactory.Json))
+            $"/api/users/{created.Id}", new UpdateUserRequest(email, "Audited Twice", UserRole.User, null), ApiFactory.Json, TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
 
         var afterUpdate = await FindUserAsync(created.Id);
@@ -300,14 +300,14 @@ public sealed class UsersEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     public async Task AuditFields_OfASelfRegisteredUser_HaveNoAuthor_AndTheirTasksAreStampedWithTheirId()
     {
         var user = await factory.CreateAuthenticatedClientAsync();
-        var taskResponse = await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Mine", null, null));
-        var task = await taskResponse.Content.ReadFromJsonAsync<TaskDto>(ApiFactory.Json);
+        var taskResponse = await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Mine", null, null), TestContext.Current.CancellationToken);
+        var task = await taskResponse.Content.ReadFromJsonAsync<TaskDto>(ApiFactory.Json, TestContext.Current.CancellationToken);
 
         (await FindUserAsync(user.Id))!.CreatedBy.ShouldBeNull();
 
         using var scope = factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var stored = await context.Tasks.AsNoTracking().SingleAsync(saved => saved.Id == task!.Id);
+        var stored = await context.Tasks.AsNoTracking().SingleAsync(saved => saved.Id == task!.Id, TestContext.Current.CancellationToken);
         stored.CreatedBy.ShouldBe(user.Id);
         stored.ModifiedBy.ShouldBeNull();
     }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
 using Shouldly;
 using TaskManager.Application.Activity;
 using TaskManager.Application.Auth;
@@ -16,8 +17,8 @@ public sealed class ActivityLogEndpointsTests(ApiFactory factory) : IClassFixtur
     {
         var user = await factory.CreateAuthenticatedClientAsync();
 
-        (await factory.CreateClient().GetAsync("/api/activity-log")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await user.Client.GetAsync("/api/activity-log")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await factory.CreateClient().GetAsync("/api/activity-log", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await user.Client.GetAsync("/api/activity-log", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -26,13 +27,15 @@ public sealed class ActivityLogEndpointsTests(ApiFactory factory) : IClassFixtur
         var admin = await factory.CreateAdminClientAsync();
         var user = await factory.CreateAuthenticatedClientAsync();
 
-        var created = await (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest("Logged task", null, null)))
-            .Content.ReadFromJsonAsync<TaskDto>(ApiFactory.Json);
+        var createResponse = await user.Client.PostAsJsonAsync(
+            "/api/tasks", new CreateTaskRequest("Logged task", null, null), TestContext.Current.CancellationToken);
+        var created = await createResponse.Content.ReadFromJsonAsync<TaskDto>(
+            ApiFactory.Json, TestContext.Current.CancellationToken);
         (await user.Client.PutAsJsonAsync(
             $"/api/tasks/{created!.Id}",
             new UpdateTaskRequest("Logged task", "Now with details", TaskItemStatus.InProgress, null),
-            ApiFactory.Json)).EnsureSuccessStatusCode();
-        (await user.Client.DeleteAsync($"/api/tasks/{created.Id}")).EnsureSuccessStatusCode();
+            ApiFactory.Json, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
+        (await user.Client.DeleteAsync($"/api/tasks/{created.Id}", TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
         var log = await GetLogAsync(admin, "entityType=Task&pageSize=100");
         var mine = log.Items.Where(entry => entry.EntityId == created.Id).ToList();
@@ -65,7 +68,7 @@ public sealed class ActivityLogEndpointsTests(ApiFactory factory) : IClassFixtur
         var admin = await factory.CreateAdminClientAsync();
         var user = await factory.CreateAuthenticatedClientAsync();
 
-        await factory.CreateClient().PostAsJsonAsync("/api/auth/login", new LoginRequest(user.Email, "Wrong123"));
+        await factory.CreateClient().PostAsJsonAsync("/api/auth/login", new LoginRequest(user.Email, "Wrong123"), TestContext.Current.CancellationToken);
 
         var log = await GetLogAsync(admin, "action=SignedIn&pageSize=100");
         log.Items.Count(entry => entry.EntityId == user.Id).ShouldBe(1);
@@ -80,15 +83,94 @@ public sealed class ActivityLogEndpointsTests(ApiFactory factory) : IClassFixtur
         (await admin.Client.PutAsJsonAsync(
             $"/api/users/{user.Id}",
             new UpdateUserRequest(user.Email, "Renamed", UserRole.User, "BrandNew123"),
-            ApiFactory.Json)).EnsureSuccessStatusCode();
+            ApiFactory.Json, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();
 
-        var response = await admin.Client.GetAsync("/api/activity-log?action=Updated&entityType=User&pageSize=100");
-        var body = await response.Content.ReadAsStringAsync();
-        var log = await response.Content.ReadFromJsonAsync<PagedResult<ActivityLogDto>>(ApiFactory.Json);
+        var response = await admin.Client.GetAsync("/api/activity-log?action=Updated&entityType=User&pageSize=100", TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var log = await response.Content.ReadFromJsonAsync<PagedResult<ActivityLogDto>>(ApiFactory.Json, TestContext.Current.CancellationToken);
 
         var entry = log!.Items.First(item => item.EntityId == user.Id && item.ActorId == admin.Id);
         entry.Changes.ShouldBe("name, password");
         body.ShouldNotContain("BrandNew123");
+    }
+
+    [Fact]
+    public async Task Entries_SayWhichBrowserAndDeviceWasUsed()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var user = await factory.CreateAuthenticatedClientAsync();
+        user.Client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+
+        var response = await user.Client.PostAsJsonAsync(
+            "/api/tasks", new CreateTaskRequest("From a phone", null, null), TestContext.Current.CancellationToken);
+        var task = await response.Content.ReadFromJsonAsync<TaskDto>(ApiFactory.Json, TestContext.Current.CancellationToken);
+
+        var log = await GetLogAsync(admin, "entityType=Task&pageSize=100");
+        var entry = log.Items.Single(item => item.EntityId == task!.Id);
+        entry.Browser.ShouldBe("Chrome 131");
+        entry.OperatingSystem.ShouldBe("Android 14");
+        entry.DeviceType.ShouldBe("Mobile");
+        entry.UserAgent.ShouldStartWith("Mozilla/5.0 (Linux; Android 14");
+    }
+
+    [Fact]
+    public async Task Entries_RecordTheAddressTheRequestCameFrom()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var user = await factory.CreateAuthenticatedClientAsync();
+
+        var log = await GetLogAsync(admin, "action=SignedIn&pageSize=100");
+
+        log.Items.First(item => item.EntityId == user.Id).IpAddress.ShouldBe(ApiFactory.RemoteAddress);
+    }
+
+    [Fact]
+    public async Task ACallerCannotChooseTheirOwnAddress_ByAddingAForwardedHeader()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var user = await factory.CreateAuthenticatedClientAsync();
+        user.Client.DefaultRequestHeaders.Add("X-Forwarded-For", "8.8.8.8");
+
+        var task = await CreateTaskAsync(user.Client, "Spoofed");
+
+        // The caller is not one of the configured proxies, so what it claims is not believed.
+        (await FindEntryAsync(admin, task)).IpAddress.ShouldBe(ApiFactory.RemoteAddress);
+    }
+
+    [Fact]
+    public async Task BehindATrustedProxy_TheEntryHasTheVisitorsAddress_NotTheProxys()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var user = await factory.CreateAuthenticatedClientAsync();
+
+        // The same API, now told that requests arrive through a proxy at the test address.
+        await using var behindProxy = factory.WithWebHostBuilder(
+            builder => builder.UseSetting("ClientInfo:KnownProxies:0", ApiFactory.RemoteAddress));
+        var client = behindProxy.CreateClient();
+        client.DefaultRequestHeaders.Authorization = user.Client.DefaultRequestHeaders.Authorization;
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.99");
+
+        var task = await CreateTaskAsync(client, "Through the proxy");
+
+        (await FindEntryAsync(admin, task)).IpAddress.ShouldBe("203.0.113.99");
+    }
+
+    [Fact]
+    public async Task BehindAProxyThatReportsTheCountry_TheEntryHasTheCountry()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var user = await factory.CreateAuthenticatedClientAsync();
+
+        await using var behindCdn = factory.WithWebHostBuilder(
+            builder => builder.UseSetting("ClientInfo:CountryHeader", "CF-IPCountry"));
+        var client = behindCdn.CreateClient();
+        client.DefaultRequestHeaders.Authorization = user.Client.DefaultRequestHeaders.Authorization;
+        client.DefaultRequestHeaders.Add("CF-IPCountry", "CR");
+
+        var task = await CreateTaskAsync(client, "From Costa Rica");
+
+        (await FindEntryAsync(admin, task)).CountryCode.ShouldBe("CR");
     }
 
     [Fact]
@@ -98,7 +180,7 @@ public sealed class ActivityLogEndpointsTests(ApiFactory factory) : IClassFixtur
         var user = await factory.CreateAuthenticatedClientAsync();
         foreach (var title in new[] { "One", "Two", "Three" })
         {
-            (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest(title, null, null)))
+            (await user.Client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest(title, null, null), TestContext.Current.CancellationToken))
                 .EnsureSuccessStatusCode();
         }
 
@@ -121,8 +203,20 @@ public sealed class ActivityLogEndpointsTests(ApiFactory factory) : IClassFixtur
     {
         var admin = await factory.CreateAdminClientAsync();
 
-        (await admin.Client.GetAsync($"/api/activity-log?{query}")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await admin.Client.GetAsync($"/api/activity-log?{query}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    private static async Task<TaskDto> CreateTaskAsync(HttpClient client, string title)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/tasks", new CreateTaskRequest(title, null, null), TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<TaskDto>(ApiFactory.Json, TestContext.Current.CancellationToken))!;
+    }
+
+    private static async Task<ActivityLogDto> FindEntryAsync(TestUser admin, TaskDto task) =>
+        (await GetLogAsync(admin, "entityType=Task&pageSize=100")).Items.Single(item => item.EntityId == task.Id);
 
     private static async Task<PagedResult<ActivityLogDto>> GetLogAsync(TestUser admin, string query) =>
         (await admin.Client.GetFromJsonAsync<PagedResult<ActivityLogDto>>($"/api/activity-log?{query}", ApiFactory.Json))!;

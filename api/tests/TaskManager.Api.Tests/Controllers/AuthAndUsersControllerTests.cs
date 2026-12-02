@@ -35,7 +35,7 @@ public class AuthAndUsersControllerTests
         var request = new RegisterRequest("jane@example.com", "Jane Doe", "Secret123");
         _authService.RegisterAsync(request, Arg.Any<CancellationToken>()).Returns(User);
 
-        var result = await AuthController.Register(request, CancellationToken.None);
+        var result = await AuthController.Register(request, TestContext.Current.CancellationToken);
 
         var created = result.ShouldBeOfType<ObjectResult>();
         created.StatusCode.ShouldBe(StatusCodes.Status201Created);
@@ -48,7 +48,7 @@ public class AuthAndUsersControllerTests
         var request = new RegisterRequest("jane@example.com", "Jane Doe", "Secret123");
         _authService.RegisterAsync(request, Arg.Any<CancellationToken>()).Returns(AuthErrors.EmailAlreadyRegistered);
 
-        var result = await AuthController.Register(request, CancellationToken.None);
+        var result = await AuthController.Register(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status409Conflict);
     }
@@ -59,7 +59,7 @@ public class AuthAndUsersControllerTests
         var request = new LoginRequest("jane@example.com", "Secret123");
         _authService.LoginAsync(request, Arg.Any<CancellationToken>()).Returns(Auth);
 
-        var result = await AuthController.Login(request, CancellationToken.None);
+        var result = await AuthController.Login(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(Auth);
     }
@@ -70,7 +70,7 @@ public class AuthAndUsersControllerTests
         var request = new LoginRequest("jane@example.com", "Wrong123");
         _authService.LoginAsync(request, Arg.Any<CancellationToken>()).Returns(AuthErrors.InvalidCredentials);
 
-        var result = await AuthController.Login(request, CancellationToken.None);
+        var result = await AuthController.Login(request, TestContext.Current.CancellationToken);
 
         var objectResult = result.ShouldBeOfType<ObjectResult>();
         objectResult.StatusCode.ShouldBe(StatusCodes.Status401Unauthorized);
@@ -83,7 +83,7 @@ public class AuthAndUsersControllerTests
         var request = new LoginRequest("jane@example.com", "Secret123");
         _authService.LoginAsync(request, Arg.Any<CancellationToken>()).Returns(AuthErrors.EmailNotConfirmed);
 
-        var result = await AuthController.Login(request, CancellationToken.None);
+        var result = await AuthController.Login(request, TestContext.Current.CancellationToken);
 
         var objectResult = result.ShouldBeOfType<ObjectResult>();
         objectResult.StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
@@ -96,7 +96,7 @@ public class AuthAndUsersControllerTests
         var request = new ConfirmEmailRequest(User.Id, "token");
         _authService.ConfirmEmailAsync(request, Arg.Any<CancellationToken>()).Returns(Result.Success());
 
-        var result = await AuthController.ConfirmEmail(request, CancellationToken.None);
+        var result = await AuthController.ConfirmEmail(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
     }
@@ -108,7 +108,7 @@ public class AuthAndUsersControllerTests
         _authService.ConfirmEmailAsync(request, Arg.Any<CancellationToken>())
             .Returns(Result.Failure(AuthErrors.InvalidConfirmationLink));
 
-        var result = await AuthController.ConfirmEmail(request, CancellationToken.None);
+        var result = await AuthController.ConfirmEmail(request, TestContext.Current.CancellationToken);
 
         var objectResult = result.ShouldBeOfType<ObjectResult>();
         objectResult.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
@@ -121,7 +121,7 @@ public class AuthAndUsersControllerTests
         var request = new ResendConfirmationRequest("jane@example.com");
         _authService.ResendConfirmationAsync(request, Arg.Any<CancellationToken>()).Returns(Result.Success());
 
-        var result = await AuthController.ResendConfirmation(request, CancellationToken.None);
+        var result = await AuthController.ResendConfirmation(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
     }
@@ -131,7 +131,7 @@ public class AuthAndUsersControllerTests
     {
         _userService.GetCurrentAsync(Arg.Any<CancellationToken>()).Returns(User);
 
-        var result = await UsersController.GetCurrent(CancellationToken.None);
+        var result = await UsersController.GetCurrent(TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(User);
     }
@@ -141,7 +141,7 @@ public class AuthAndUsersControllerTests
     {
         _userService.GetCurrentAsync(Arg.Any<CancellationToken>()).Returns(UserErrors.NotFound);
 
-        var result = await UsersController.GetCurrent(CancellationToken.None);
+        var result = await UsersController.GetCurrent(TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status404NotFound);
     }
@@ -153,7 +153,7 @@ public class AuthAndUsersControllerTests
         var updated = User with { FullName = "Jane Smith" };
         _userService.UpdateCurrentAsync(request, Arg.Any<CancellationToken>()).Returns(updated);
 
-        var result = await UsersController.UpdateCurrent(request, CancellationToken.None);
+        var result = await UsersController.UpdateCurrent(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(updated);
     }
@@ -165,7 +165,7 @@ public class AuthAndUsersControllerTests
         _photoService.OpenAsync(User.Id, Arg.Any<CancellationToken>()).Returns(new StoredFile(content, "image/png"));
         var controller = UsersController;
 
-        var result = await controller.GetPhoto(User.Id, CancellationToken.None);
+        var result = await controller.GetPhoto(User.Id, TestContext.Current.CancellationToken);
 
         var file = result.ShouldBeOfType<FileStreamResult>();
         file.ContentType.ShouldBe("image/png");
@@ -179,7 +179,7 @@ public class AuthAndUsersControllerTests
     {
         _photoService.OpenAsync(User.Id, Arg.Any<CancellationToken>()).Returns(UserErrors.PhotoNotFound);
 
-        var result = await UsersController.GetPhoto(User.Id, CancellationToken.None);
+        var result = await UsersController.GetPhoto(User.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status404NotFound);
     }
@@ -193,7 +193,7 @@ public class AuthAndUsersControllerTests
             .UploadAsync(User.Id, Arg.Is<PhotoUpload>(upload => upload.Length == 3), Arg.Any<CancellationToken>())
             .Returns(updated);
 
-        var result = await UsersController.UploadPhoto(User.Id, file, CancellationToken.None);
+        var result = await UsersController.UploadPhoto(User.Id, file, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(updated);
     }
@@ -205,7 +205,7 @@ public class AuthAndUsersControllerTests
             .UploadAsync(User.Id, Arg.Is<PhotoUpload>(upload => upload.Length == 0), Arg.Any<CancellationToken>())
             .Returns(UserErrors.PhotoEmpty);
 
-        var result = await UsersController.UploadPhoto(User.Id, photo: null, CancellationToken.None);
+        var result = await UsersController.UploadPhoto(User.Id, photo: null, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
     }
@@ -217,7 +217,7 @@ public class AuthAndUsersControllerTests
         _photoService.UploadAsync(User.Id, Arg.Any<PhotoUpload>(), Arg.Any<CancellationToken>())
             .Returns(UserErrors.NotAllowed);
 
-        var result = await UsersController.UploadPhoto(User.Id, file, CancellationToken.None);
+        var result = await UsersController.UploadPhoto(User.Id, file, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<ObjectResult>().StatusCode.ShouldBe(StatusCodes.Status403Forbidden);
     }
@@ -227,7 +227,7 @@ public class AuthAndUsersControllerTests
     {
         _photoService.RemoveAsync(User.Id, Arg.Any<CancellationToken>()).Returns(User);
 
-        var result = await UsersController.RemovePhoto(User.Id, CancellationToken.None);
+        var result = await UsersController.RemovePhoto(User.Id, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<OkObjectResult>().Value.ShouldBe(User);
     }

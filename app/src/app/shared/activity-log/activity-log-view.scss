@@ -1,0 +1,233 @@
+// Colours come from custom properties with fallbacks, so the host application can theme the
+// component by defining --al-* (or not at all).
+:host {
+  --_surface: var(--al-surface, var(--app-surface, #fff));
+  --_border: var(--al-border, var(--app-border, #e5e5e5));
+  --_muted: var(--al-muted, var(--app-muted, #6b7280));
+  --_mono: var(--al-font-mono, var(--app-font-mono, ui-monospace, Consolas, monospace));
+  display: block;
+}
+
+.al-toolbar,
+.al-toolbar__end,
+.al-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.al-toolbar {
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.al-filters {
+  display: grid;
+  flex: 1 1 16rem;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 12rem));
+  gap: 0.5rem;
+}
+
+.al-count,
+.al-when,
+.al-where,
+.al-client,
+.al-what__changes,
+.al-details dt {
+  font-size: 0.82rem;
+  color: var(--_muted);
+}
+
+.al-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  background: var(--_surface);
+  border: 1px dashed var(--_border);
+  border-radius: 0.6rem;
+
+  &__icon {
+    margin-bottom: 0.75rem;
+    font-size: 2.5rem;
+    line-height: 1;
+    opacity: 0.5;
+  }
+}
+
+.al-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--_surface);
+  border: 1px solid var(--_border);
+  border-radius: 0.6rem;
+  transition: opacity 0.15s;
+
+  &--loading {
+    opacity: 0.55;
+  }
+}
+
+.al-item + .al-item {
+  border-top: 1px solid var(--_border);
+}
+
+// Phone first: icon and sentence on top, the rest wrapped underneath.
+.al-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon what chevron'
+    'icon when when'
+    'icon where where'
+    'icon client client';
+  gap: 0.2rem 0.75rem;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-primary, #2563eb);
+    outline-offset: -2px;
+  }
+}
+
+.al-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: #9a3412;
+  background: #fdebdc;
+  border-radius: 50%;
+
+  &[data-action='Created'] {
+    color: #166534;
+    background: #dcfce7;
+  }
+
+  &[data-action='Updated'] {
+    color: #1e40af;
+    background: #dbeafe;
+  }
+
+  &[data-action='Deleted'] {
+    color: #b91c1c;
+    background: #fee2e2;
+  }
+}
+
+.al-what {
+  grid-area: what;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.al-where,
+.al-client,
+.al-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.4rem;
+  min-width: 0;
+}
+
+.al-where {
+  grid-area: where;
+}
+
+.al-client {
+  grid-area: client;
+}
+
+.al-when {
+  grid-area: when;
+}
+
+.al-chevron {
+  grid-area: chevron;
+  color: var(--_muted);
+  transition: transform 0.15s;
+}
+
+details[open] .al-chevron {
+  transform: rotate(180deg);
+}
+
+.al-mono {
+  font-family: var(--_mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.al-flag {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: auto;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.al-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0;
+  padding: 0.25rem 1rem 1rem 4rem;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.al-pager {
+  margin-top: 1rem;
+}
+
+// Wide screens: one line per record, in columns.
+@media (min-width: 992px) {
+  .al-row {
+    grid-template-columns: auto minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) 8.5rem auto;
+    grid-template-areas: 'icon what where client when chevron';
+    align-items: center;
+    gap: 1rem;
+    padding: 0.8rem 1.25rem;
+  }
+
+  .al-when {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .al-details {
+    padding-left: 1rem;
+  }
+}

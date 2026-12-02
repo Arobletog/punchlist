@@ -30,7 +30,7 @@ public class AccountEmailSenderTests
     {
         var user = User.Create("jane@example.com", "Jane Doe", "hashed");
 
-        await _sut.SendEmailConfirmationAsync(user, "token", CancellationToken.None);
+        await _sut.SendEmailConfirmationAsync(user, "token", TestContext.Current.CancellationToken);
 
         _sent.ShouldNotBeNull();
         _sent.ToAddress.ShouldBe("jane@example.com");
@@ -44,7 +44,7 @@ public class AccountEmailSenderTests
         var user = User.Create("jane@example.com", "Jane Doe", "hashed");
         var expectedLink = $"http://localhost:4200/confirm-email?userId={user.Id}&token=a%2Bb%2Fc%3D";
 
-        await _sut.SendEmailConfirmationAsync(user, "a+b/c=", CancellationToken.None);
+        await _sut.SendEmailConfirmationAsync(user, "a+b/c=", TestContext.Current.CancellationToken);
 
         _sent!.TextBody.ShouldContain(expectedLink);
         _sent.HtmlBody.ShouldContain(expectedLink.Replace("&", "&amp;"));
@@ -55,7 +55,7 @@ public class AccountEmailSenderTests
     {
         var user = User.Create("jane@example.com", "<script>alert(1)</script>", "hashed");
 
-        await _sut.SendEmailConfirmationAsync(user, "token", CancellationToken.None);
+        await _sut.SendEmailConfirmationAsync(user, "token", TestContext.Current.CancellationToken);
 
         _sent!.HtmlBody.ShouldNotContain("<script>");
         _sent.HtmlBody.ShouldContain("&lt;script&gt;");
@@ -66,7 +66,7 @@ public class AccountEmailSenderTests
     {
         var user = User.Create("jane@example.com", "Jane Doe", "super-secret-hash");
 
-        await _sut.SendEmailConfirmationAsync(user, "token", CancellationToken.None);
+        await _sut.SendEmailConfirmationAsync(user, "token", TestContext.Current.CancellationToken);
 
         _sent!.TextBody.ShouldNotContain("super-secret-hash");
         _sent.HtmlBody.ShouldNotContain("super-secret-hash");

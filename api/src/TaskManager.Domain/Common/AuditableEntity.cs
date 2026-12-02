@@ -16,12 +16,6 @@ public abstract class AuditableEntity
 
     public Guid? ModifiedBy { get; private set; }
 
-    /// <summary>What the activity log calls this kind of record, e.g. "Task".</summary>
-    public abstract string ActivityEntityType { get; }
-
-    /// <summary>What identifies this record to a person reading the activity log, e.g. a task's title.</summary>
-    public abstract string ActivityLabel();
-
     public void MarkCreated(DateTime atUtc, Guid? by)
     {
         CreatedAt = atUtc;

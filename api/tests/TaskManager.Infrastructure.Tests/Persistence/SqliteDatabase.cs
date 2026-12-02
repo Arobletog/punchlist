@@ -1,7 +1,9 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using TaskManager.Application.Abstractions;
+using TaskManager.Application.Activity;
 using TaskManager.Domain.Entities;
+using TaskManager.Infrastructure.Activity;
 using TaskManager.Infrastructure.Persistence;
 
 namespace TaskManager.Infrastructure.Tests.Persistence;
@@ -35,7 +37,13 @@ public sealed class SqliteDatabase : IDisposable
     /// <summary>
     /// Each call returns a fresh context, so reads never hit entities cached by the context that wrote them.
     /// </summary>
-    public AppDbContext CreateContext() => new(_options, Clock, CurrentUser);
+    public AppDbContext CreateContext() => new(_options, Clock, CurrentUser, RequestContext, Recorder);
+
+    /// <summary>Where the contexts believe requests come from. Empty until a test says otherwise.</summary>
+    public TestRequestContext RequestContext { get; } = new();
+
+    /// <summary>The recorder the contexts use; replace it to try another tracking configuration.</summary>
+    public ActivityRecorder Recorder { get; set; } = new(TrackedEntities.Configure());
 
     public async Task<User> AddUserAsync(string email = "jane@example.com")
     {
@@ -56,6 +64,11 @@ public sealed class TestClock(DateTime now) : IDateTimeProvider
     public DateTime UtcNow { get; private set; } = now;
 
     public void Advance(TimeSpan by) => UtcNow = UtcNow.Add(by);
+}
+
+public sealed class TestRequestContext : IRequestContext
+{
+    public ClientInfo Client { get; set; } = ClientInfo.None;
 }
 
 public sealed class TestCurrentUser : ICurrentUser

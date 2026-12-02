@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202175319_AddActivityLog";
+    public override string LastMigrationId => "20261202185716_AddActivityClientDetails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -48,10 +48,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("actor_name");
 
+                b.Property<string>("Browser")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("browser");
+
                 b.Property<string>("Changes")
                     .HasMaxLength(300)
                     .HasColumnType("character varying(300)")
                     .HasColumnName("changes");
+
+                b.Property<string>("CountryCode")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("country_code");
+
+                b.Property<string>("DeviceType")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("device_type");
 
                 b.Property<Guid?>("EntityId")
                     .HasColumnType("uuid")
@@ -63,15 +78,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(50)")
                     .HasColumnName("entity_type");
 
+                b.Property<string>("IpAddress")
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("ip_address");
+
                 b.Property<DateTime>("OccurredAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("occurred_at");
+
+                b.Property<string>("OperatingSystem")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("operating_system");
 
                 b.Property<string>("Summary")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("summary");
+
+                b.Property<string>("UserAgent")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("user_agent");
 
                 b.HasKey("Id");
 

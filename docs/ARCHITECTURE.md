@@ -266,19 +266,15 @@ flowchart TB
 when a value really changed, so saving an untouched record does not fake an edit. The author is the
 signed-in user, or empty when nobody is signed in (someone registering).
 
-**Activity log.** The same hook writes a line per created, updated or deleted record:
+**Activity log.** The same hook writes a line per created, updated or deleted record: who, what,
+which fields changed (names only, never values), and where the request came from (IP address,
+country, browser, operating system, device). Which records are followed is configuration
+(`TrackedEntities`), so the log itself knows nothing about tasks or users. Sign-ins are the one thing
+logged by hand, since they change no record. The log keeps plain ids instead of foreign keys, and
+copies the actor's email, so it still reads correctly after the user or the task is deleted.
 
-| Column | Example |
-|---|---|
-| `occurred_at`, `action` | `2026-12-02 18:26`, `Updated` |
-| `entity_type`, `entity_id`, `summary` | `Task`, its id, `Buy paint and brushes` |
-| `changes` | `title, status` |
-| `actor_id`, `actor_name` | who did it |
-
-It stores the **names** of the fields that changed, never the values. A password change shows up as
-`password`. Sign-ins are the one thing logged by hand, since they change no record. The log keeps
-plain ids instead of foreign keys, and copies the actor's email, so it still reads correctly after
-the user or the task is deleted.
+The details, including how the real address is found behind a proxy and how to reuse the log in
+another application, are in [ACTIVITY_LOG.md](ACTIVITY_LOG.md).
 
 ## Database
 
@@ -322,6 +318,12 @@ erDiagram
         string changes
         uuid actor_id
         string actor_name
+        string ip_address
+        string country_code
+        string browser
+        string operating_system
+        string device_type
+        string user_agent
     }
 ```
 
@@ -461,5 +463,5 @@ and walked every screen in the browser at phone, tablet and desktop sizes.
 - Password reset, lockout after failed sign-ins, rate limiting on the public endpoints.
 - Run the data tests against real PostgreSQL with Testcontainers.
 - Pagination on the task and user lists.
-- A retention policy for the activity log.
+- A retention policy for the activity log, which now holds IP addresses.
 - A CI pipeline that builds and runs both test suites.
