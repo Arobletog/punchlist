@@ -8,10 +8,20 @@
         Not you? Use another account
       </button>
     </div>
-  } @else {
+  } @else if (step() === 'email') {
     <p class="eyebrow mb-2">Sign in</p>
     <h1 class="auth-title">Welcome back</h1>
-    <p class="text-secondary mb-4">Sign in to manage your tasks.</p>
+    <p class="text-secondary mb-4">Enter your email to continue.</p>
+  } @else {
+    <p class="eyebrow mb-2">Sign in</p>
+    <h1 class="auth-title">Enter your password</h1>
+
+    <!-- Who is signing in, with a way back to the first step. -->
+    <div class="identity-chip mb-4">
+      <app-avatar [name]="form.controls.email.value" size="sm" decorative />
+      <span class="identity-chip__email">{{ form.controls.email.value }}</span>
+      <button type="button" class="btn btn-link btn-sm p-0" (click)="useAnotherAccount()">Change</button>
+    </div>
   }
 
   @if (errorMessage(); as message) {
@@ -54,62 +64,85 @@
     </div>
   }
 
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <!-- A remembered user's email is already known and shown above, so only the password is asked. -->
-    @if (!remembered()) {
-      <div class="mb-3">
-        <label for="email" class="form-label">Email</label>
-        <div class="input-icon" [class.is-invalid]="controlError(form.controls.email, 'Email')">
-          <i class="bi bi-envelope input-icon__icon" aria-hidden="true"></i>
-          <input
-            id="email"
-            type="email"
-            class="form-control"
-            formControlName="email"
-            autocomplete="email"
-            placeholder="you@example.com"
-            [class.is-invalid]="controlError(form.controls.email, 'Email')"
-          />
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    @if (step() === 'email') {
+      <div class="login-step">
+        <div class="mb-4">
+          <label for="email" class="form-label">Email</label>
+          <div class="input-icon" [class.is-invalid]="controlError(form.controls.email, 'Email')">
+            <i class="bi bi-envelope input-icon__icon" aria-hidden="true"></i>
+            <input
+              id="email"
+              type="email"
+              class="form-control"
+              formControlName="email"
+              autocomplete="username"
+              placeholder="you@example.com"
+              [class.is-invalid]="controlError(form.controls.email, 'Email')"
+            />
+          </div>
+          @if (controlError(form.controls.email, 'Email'); as error) {
+            <div class="invalid-feedback">{{ error }}</div>
+          }
         </div>
-        @if (controlError(form.controls.email, 'Email'); as error) {
-          <div class="invalid-feedback">{{ error }}</div>
-        }
-      </div>
-    }
 
-    <div class="mb-4">
-      <label for="password" class="form-label">Password</label>
-      <div class="input-icon input-icon--action" [class.is-invalid]="controlError(form.controls.password, 'Password')">
-        <i class="bi bi-lock input-icon__icon" aria-hidden="true"></i>
-        <input
-          id="password"
-          class="form-control"
-          formControlName="password"
-          autocomplete="current-password"
-          [type]="passwordVisible() ? 'text' : 'password'"
-          [class.is-invalid]="controlError(form.controls.password, 'Password')"
-        />
-        <button
-          type="button"
-          class="input-icon__action"
-          [attr.aria-label]="passwordVisible() ? 'Hide password' : 'Show password'"
-          [attr.aria-pressed]="passwordVisible()"
-          (click)="passwordVisible.set(!passwordVisible())"
-        >
-          <i class="bi" [class.bi-eye]="!passwordVisible()" [class.bi-eye-slash]="passwordVisible()" aria-hidden="true"></i>
+        <button type="submit" class="btn btn-primary btn-lg w-100">
+          Next
+          <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
         </button>
       </div>
-      @if (controlError(form.controls.password, 'Password'); as error) {
-        <div class="invalid-feedback">{{ error }}</div>
-      }
-    </div>
+    } @else {
+      <div class="login-step">
+        <!-- Not shown, but it tells password managers which account the password belongs to. -->
+        <input
+          type="email"
+          name="username"
+          class="visually-hidden"
+          autocomplete="username"
+          tabindex="-1"
+          aria-hidden="true"
+          readonly
+          [value]="form.controls.email.value"
+        />
 
-    <button type="submit" class="btn btn-primary btn-lg w-100" [disabled]="submitting()">
-      @if (submitting()) {
-        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-      }
-      Sign in
-    </button>
+        <div class="mb-4">
+          <label for="password" class="form-label">Password</label>
+          <div class="input-icon input-icon--action" [class.is-invalid]="controlError(form.controls.password, 'Password')">
+            <i class="bi bi-lock input-icon__icon" aria-hidden="true"></i>
+            <input
+              id="password"
+              class="form-control"
+              formControlName="password"
+              autocomplete="current-password"
+              [type]="passwordVisible() ? 'text' : 'password'"
+              [class.is-invalid]="controlError(form.controls.password, 'Password')"
+            />
+            <button
+              type="button"
+              class="input-icon__action"
+              [attr.aria-label]="passwordVisible() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="passwordVisible()"
+              (click)="passwordVisible.set(!passwordVisible())"
+            >
+              <i class="bi" [class.bi-eye]="!passwordVisible()" [class.bi-eye-slash]="passwordVisible()" aria-hidden="true"></i>
+            </button>
+          </div>
+          @if (controlError(form.controls.password, 'Password'); as error) {
+            <div class="invalid-feedback">{{ error }}</div>
+          }
+          <div class="field-foot">
+            <a routerLink="/forgot-password">Forgot password?</a>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg w-100" [disabled]="submitting()">
+          @if (submitting()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+          }
+          Sign in
+        </button>
+      </div>
+    }
   </form>
 
   <div class="demo-hint mt-4">

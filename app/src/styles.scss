@@ -2,13 +2,13 @@
 // through Bootstrap's own CSS variables and adds the handful of app-specific components.
 
 :root {
-  --app-primary: #c2410c;
-  --app-primary-dark: #9a3412;
-  --app-primary-rgb: 194, 65, 12;
-  --app-primary-soft: #fdebdc;
+  --app-primary: #1d4ed8;
+  --app-primary-dark: #1e3a8a;
+  --app-primary-rgb: 29, 78, 216;
+  --app-primary-soft: #e3ebfb;
   --app-surface: #fffdf8;
   --app-ink: #1c1917;
-  --app-accent: #f97316;
+  --app-accent: #3b82f6;
   --app-border: #e4dfd3;
   --app-muted: #6b645b;
   --app-radius: 0.6rem;
@@ -25,7 +25,7 @@
   --bs-link-color: var(--app-primary);
   --bs-link-color-rgb: var(--app-primary-rgb);
   --bs-link-hover-color: var(--app-primary-dark);
-  --bs-link-hover-color-rgb: 154, 52, 18;
+  --bs-link-hover-color-rgb: 30, 58, 138;
   --bs-border-radius: 0.45rem;
   --bs-border-color: var(--app-border);
 }
@@ -71,29 +71,30 @@ a {
   --bs-btn-padding-y: 0.35rem;
 }
 
+// The main action is ink, like everything written on the page. Blue is kept for ticks and links.
 .btn-primary {
-  --bs-btn-bg: var(--app-primary);
-  --bs-btn-border-color: var(--app-primary);
-  --bs-btn-hover-bg: var(--app-primary-dark);
-  --bs-btn-hover-border-color: var(--app-primary-dark);
-  --bs-btn-active-bg: var(--app-primary-dark);
-  --bs-btn-active-border-color: var(--app-primary-dark);
-  --bs-btn-disabled-bg: var(--app-primary);
-  --bs-btn-disabled-border-color: var(--app-primary);
+  --bs-btn-bg: var(--app-ink);
+  --bs-btn-border-color: var(--app-ink);
+  --bs-btn-hover-bg: #000;
+  --bs-btn-hover-border-color: #000;
+  --bs-btn-active-bg: #000;
+  --bs-btn-active-border-color: #000;
+  --bs-btn-disabled-bg: var(--app-ink);
+  --bs-btn-disabled-border-color: var(--app-ink);
   --bs-btn-focus-shadow-rgb: var(--app-primary-rgb);
 }
 
 .btn-outline-primary {
   --bs-btn-color: var(--app-primary);
-  --bs-btn-border-color: #f3c6a5;
+  --bs-btn-border-color: #c3d3f5;
   --bs-btn-hover-bg: var(--app-primary-soft);
   --bs-btn-hover-color: var(--app-primary-dark);
-  --bs-btn-hover-border-color: #eba774;
+  --bs-btn-hover-border-color: #9db7ee;
   --bs-btn-active-bg: var(--app-primary-soft);
   --bs-btn-active-color: var(--app-primary-dark);
-  --bs-btn-active-border-color: #eba774;
+  --bs-btn-active-border-color: #9db7ee;
   --bs-btn-disabled-color: var(--app-primary);
-  --bs-btn-disabled-border-color: #f3c6a5;
+  --bs-btn-disabled-border-color: #c3d3f5;
   --bs-btn-focus-shadow-rgb: var(--app-primary-rgb);
 }
 
@@ -136,7 +137,7 @@ a {
   padding: 0.6rem 0.85rem;
 
   &:focus {
-    border-color: #eba774;
+    border-color: #9db7ee;
     box-shadow: 0 0 0 0.2rem rgba(var(--app-primary-rgb), 0.15);
   }
 }
@@ -631,6 +632,8 @@ a {
 
 .auth-panel {
   display: grid;
+  // minmax(0, …) lets the column shrink below its content, so one long word cannot widen the page.
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 2rem 1.25rem;
   background: var(--bs-body-bg);
@@ -725,6 +728,44 @@ a {
   padding: 0.85rem 1rem;
   border-radius: 0.75rem;
   background: var(--app-primary-soft);
+}
+
+// Second step of the sign-in: the account being signed in to, with a way back.
+.identity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+
+  &__email {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// A line under a field, for the small link that belongs to it.
+.field-foot {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.login-step {
+  animation: step-in 0.22s ease-out;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
 }
 
 .welcome-back {
@@ -1222,7 +1263,7 @@ a {
     margin-bottom: 0.75rem;
     font-size: 2.5rem;
     line-height: 1;
-    color: #eba774;
+    color: #9db7ee;
   }
 }
 
@@ -1296,7 +1337,8 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-dialog[open] {
+  .app-dialog[open],
+  .login-step {
     animation: none;
   }
 

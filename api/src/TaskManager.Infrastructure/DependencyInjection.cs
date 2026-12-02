@@ -39,7 +39,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
-        services.AddSingleton<IEmailConfirmationTokenGenerator, EmailConfirmationTokenGenerator>();
+        services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
         services.AddActivityLog(configuration);

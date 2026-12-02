@@ -41,11 +41,11 @@ public interface IDateTimeProvider
 }
 
 /// <summary>A single-use secret sent by email, and the hash that is stored instead of it.</summary>
-public sealed record EmailConfirmationToken(string Value, string Hash);
+public sealed record SecureToken(string Value, string Hash);
 
-public interface IEmailConfirmationTokenGenerator
+public interface ISecureTokenGenerator
 {
-    EmailConfirmationToken Generate();
+    SecureToken Generate();
 
     string Hash(string token);
 }
@@ -56,4 +56,6 @@ public interface IEmailConfirmationTokenGenerator
 public interface IAccountEmailSender
 {
     Task SendEmailConfirmationAsync(User user, string token, CancellationToken cancellationToken);
+
+    Task SendPasswordResetAsync(User user, string token, CancellationToken cancellationToken);
 }

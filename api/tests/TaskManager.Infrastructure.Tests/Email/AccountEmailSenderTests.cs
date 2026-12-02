@@ -12,7 +12,8 @@ public class AccountEmailSenderTests
     {
         Host = "localhost",
         FromAddress = "no-reply@punchlist.local",
-        ConfirmationUrl = "http://localhost:4200/confirm-email"
+        ConfirmationUrl = "http://localhost:4200/confirm-email",
+        PasswordResetUrl = "http://localhost:4200/reset-password"
     };
 
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
@@ -48,6 +49,24 @@ public class AccountEmailSenderTests
 
         _sent!.TextBody.ShouldContain(expectedLink);
         _sent.HtmlBody.ShouldContain(expectedLink.Replace("&", "&amp;"));
+    }
+
+    [Fact]
+    public async Task SendPasswordReset_LinksToTheResetPage_AndSaysTheLinkIsShortLivedAndSingleUse()
+    {
+        var user = User.Create("jane@example.com", "Jane Doe", "hashed");
+        var expectedLink = $"http://localhost:4200/reset-password?userId={user.Id}&token=a%2Bb";
+
+        await _sut.SendPasswordResetAsync(user, "a+b", TestContext.Current.CancellationToken);
+
+        _sent.ShouldNotBeNull();
+        _sent.ToAddress.ShouldBe("jane@example.com");
+        _sent.Subject.ShouldBe("Reset your Punchlist password");
+        _sent.TextBody.ShouldContain(expectedLink);
+        _sent.HtmlBody.ShouldContain(expectedLink.Replace("&", "&amp;"));
+        _sent.TextBody.ShouldContain("1 hour");
+        _sent.TextBody.ShouldContain("ignore this email");
+        _sent.TextBody.ShouldNotContain("confirm-email");
     }
 
     [Fact]

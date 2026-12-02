@@ -12,7 +12,7 @@ public class EmailConfirmationFlowTests
 {
     private static readonly DateTime Now = new(2026, 1, 15, 10, 0, 0, DateTimeKind.Utc);
 
-    private readonly IEmailConfirmationTokenGenerator _tokens = Substitute.For<IEmailConfirmationTokenGenerator>();
+    private readonly ISecureTokenGenerator _tokens = Substitute.For<ISecureTokenGenerator>();
     private readonly IAccountEmailSender _emailSender = Substitute.For<IAccountEmailSender>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
     private readonly User _user = User.Create("jane@example.com", "Jane Doe", "hashed");
@@ -21,7 +21,7 @@ public class EmailConfirmationFlowTests
     public EmailConfirmationFlowTests()
     {
         _clock.UtcNow.Returns(Now);
-        _tokens.Generate().Returns(new EmailConfirmationToken("secret", "secret-hash"));
+        _tokens.Generate().Returns(new SecureToken("secret", "secret-hash"));
 
         _sut = new EmailConfirmationFlow(_tokens, _emailSender, _clock, NullLogger<EmailConfirmationFlow>.Instance);
     }

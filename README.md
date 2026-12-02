@@ -5,11 +5,11 @@ still open before a job gets signed off, which is pretty much what a task list i
 
 - **API**: .NET 11, ASP.NET Core, EF Core, PostgreSQL, Clean Architecture
 - **Web app**: Angular 22, Bootstrap 5
-- **Tests**: 381 on the backend (xUnit), 245 on the frontend (Vitest)
+- **Tests**: 409 on the backend (xUnit), 269 on the frontend (Vitest)
 
 What it does:
 
-- Sign up, confirm your email, sign in
+- Sign up, confirm your email, sign in, and reset a forgotten password by email
 - Create, edit, complete, filter and delete your own tasks
 - Upload a profile photo (stored in S3 or Azure Blob Storage)
 - Administrators manage users and can read an activity log: who did what, when, and from which
@@ -89,6 +89,9 @@ Or just press **Use demo account** on the login page.
 
 To see the email confirmation: register a new account, open the inbox at <http://localhost:8025>,
 click **Confirm email** in the message, then sign in with the new account.
+
+Forgot a password? Use **Forgot password?** on the login page. The reset email lands in the same
+inbox.
 
 ### Stopping and resetting
 

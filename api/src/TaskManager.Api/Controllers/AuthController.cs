@@ -8,7 +8,7 @@ namespace TaskManager.Api.Controllers;
 
 [Route("api/auth")]
 [AllowAnonymous]
-public sealed class AuthController(IAuthService authService) : ApiController
+public sealed class AuthController(IAuthService authService, IPasswordResetService passwordReset) : ApiController
 {
     /// <summary>
     /// Creates a user account and emails a confirmation link. The account cannot sign in until the
@@ -63,6 +63,31 @@ public sealed class AuthController(IAuthService authService) : ApiController
         CancellationToken cancellationToken)
     {
         var result = await authService.ResendConfirmationAsync(request, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : Problem(result.Error);
+    }
+
+    /// <summary>
+    /// Emails a link to choose a new password. Answers the same whether or not the address belongs
+    /// to an account.
+    /// </summary>
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await passwordReset.RequestAsync(request, cancellationToken);
+
+        return result.IsSuccess ? NoContent() : Problem(result.Error);
+    }
+
+    /// <summary>Sets a new password with the token from the reset email.</summary>
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var result = await passwordReset.ResetAsync(request, cancellationToken);
 
         return result.IsSuccess ? NoContent() : Problem(result.Error);
     }

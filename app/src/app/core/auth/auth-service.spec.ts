@@ -89,6 +89,27 @@ describe('AuthService', () => {
     expect(request.request.body).toEqual({ email: 'jane@example.com' });
   });
 
+  it('asks for a password reset link', () => {
+    const service = createService();
+
+    service.forgotPassword('jane@example.com').subscribe();
+    const request = http.expectOne(`${environment.apiUrl}/auth/forgot-password`);
+    request.flush(null);
+
+    expect(request.request.body).toEqual({ email: 'jane@example.com' });
+  });
+
+  it('sets a new password with the user id and token from the link', () => {
+    const service = createService();
+
+    service.resetPassword('user-1', 'token-123', 'NewSecret9').subscribe();
+    const request = http.expectOne(`${environment.apiUrl}/auth/reset-password`);
+    request.flush(null);
+
+    expect(request.request.body).toEqual({ userId: 'user-1', token: 'token-123', newPassword: 'NewSecret9' });
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
   it('stays signed out when login fails', () => {
     const service = createService();
 

@@ -41,6 +41,13 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.EmailConfirmationTokenExpiresAt)
             .HasColumnName("email_confirmation_token_expires_at");
 
+        builder.Property(user => user.PasswordResetTokenHash)
+            .HasColumnName("password_reset_token_hash")
+            .HasMaxLength(64);
+
+        builder.Property(user => user.PasswordResetTokenExpiresAt)
+            .HasColumnName("password_reset_token_expires_at");
+
         builder.Property(user => user.PhotoKey).HasColumnName("photo_key").HasMaxLength(User.PhotoKeyMaxLength);
 
         builder.Ignore(user => user.IsEmailConfirmed);

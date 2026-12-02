@@ -22,7 +22,9 @@ public class AuthAndUsersControllerTests
     private readonly IUserService _userService = Substitute.For<IUserService>();
     private readonly IUserPhotoService _photoService = Substitute.For<IUserPhotoService>();
 
-    private AuthController AuthController => new(_authService);
+    private readonly IPasswordResetService _passwordReset = Substitute.For<IPasswordResetService>();
+
+    private AuthController AuthController => new(_authService, _passwordReset);
 
     private UsersController UsersController => new(_userService, _photoService)
     {
@@ -124,6 +126,42 @@ public class AuthAndUsersControllerTests
         var result = await AuthController.ResendConfirmation(request, TestContext.Current.CancellationToken);
 
         result.ShouldBeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task ForgotPassword_ReturnsNoContent()
+    {
+        var request = new ForgotPasswordRequest("jane@example.com");
+        _passwordReset.RequestAsync(request, Arg.Any<CancellationToken>()).Returns(Result.Success());
+
+        var result = await AuthController.ForgotPassword(request, TestContext.Current.CancellationToken);
+
+        result.ShouldBeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task ResetPassword_WithAValidToken_ReturnsNoContent()
+    {
+        var request = new ResetPasswordRequest(User.Id, "token", "NewSecret9");
+        _passwordReset.ResetAsync(request, Arg.Any<CancellationToken>()).Returns(Result.Success());
+
+        var result = await AuthController.ResetPassword(request, TestContext.Current.CancellationToken);
+
+        result.ShouldBeOfType<NoContentResult>();
+    }
+
+    [Fact]
+    public async Task ResetPassword_WithAnInvalidToken_ReturnsBadRequestProblem()
+    {
+        var request = new ResetPasswordRequest(User.Id, "forged", "NewSecret9");
+        _passwordReset.ResetAsync(request, Arg.Any<CancellationToken>())
+            .Returns(Result.Failure(PasswordResetErrors.InvalidLink));
+
+        var result = await AuthController.ResetPassword(request, TestContext.Current.CancellationToken);
+
+        var objectResult = result.ShouldBeOfType<ObjectResult>();
+        objectResult.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+        objectResult.Value.ShouldBeOfType<ValidationProblemDetails>().Errors.ShouldContainKey("Token");
     }
 
     [Fact]

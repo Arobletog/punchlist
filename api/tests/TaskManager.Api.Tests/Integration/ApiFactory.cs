@@ -182,11 +182,19 @@ public sealed class EmailOutbox : IEmailSender
     public IReadOnlyList<EmailMessage> SentTo(string email) =>
         _messages.Where(message => message.ToAddress == email).ToList();
 
-    /// <summary>Extracts the user id and token from the link in the latest confirmation email.</summary>
-    public ConfirmEmailRequest ConfirmationRequestFor(string email)
+    /// <summary>Extracts the user id and token from the link in the latest password reset email.</summary>
+    public (Guid UserId, string Token) ResetLinkFor(string email)
     {
-        var message = SentTo(email).LastOrDefault()
-            ?? throw new InvalidOperationException($"No email was sent to {email}.");
+        var request = ConfirmationRequestFor(email, "/reset-password");
+
+        return (request.UserId, request.Token);
+    }
+
+    /// <summary>Extracts the user id and token from the link in the latest confirmation email.</summary>
+    public ConfirmEmailRequest ConfirmationRequestFor(string email, string page = "/confirm-email")
+    {
+        var message = SentTo(email).LastOrDefault(sent => sent.TextBody.Contains(page))
+            ?? throw new InvalidOperationException($"No {page} email was sent to {email}.");
 
         var link = message.TextBody
             .Split(['\r', '\n', ' '], StringSplitOptions.RemoveEmptyEntries)

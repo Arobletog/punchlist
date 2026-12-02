@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IUserPhotoService, UserPhotoService>();
         services.AddScoped<IEmailConfirmationFlow, EmailConfirmationFlow>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IActivityLogService, ActivityLogService>();
 
         return services;

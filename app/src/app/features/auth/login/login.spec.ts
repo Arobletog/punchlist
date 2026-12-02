@@ -33,9 +33,12 @@ describe('Login', () => {
 
     fixture = TestBed.createComponent(Login);
     element = fixture.nativeElement;
+    document.body.appendChild(element);
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     await fixture.whenStable();
   }
+
+  afterEach(() => element?.remove());
 
   function type(selector: string, value: string): void {
     const input = element.querySelector<HTMLInputElement>(selector)!;
@@ -43,9 +46,21 @@ describe('Login', () => {
     input.dispatchEvent(new Event('input'));
   }
 
+  /** What pressing Enter, or the step's button, does. */
   async function submit(): Promise<void> {
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
+  }
+
+  async function enterEmail(email: string): Promise<void> {
+    type('#email', email);
+    await submit();
+  }
+
+  async function signIn(email: string, password: string): Promise<void> {
+    await enterEmail(email);
+    type('#password', password);
+    await submit();
   }
 
   function button(label: string): HTMLButtonElement {
@@ -54,24 +69,125 @@ describe('Login', () => {
     )!;
   }
 
-  it('does not call the API with an invalid form and shows field errors', async () => {
-    await render();
-    type('#email', 'not-an-email');
+  function feedback(): string[] {
+    return Array.from(element.querySelectorAll('.invalid-feedback')).map((node) => node.textContent!.trim());
+  }
 
-    await submit();
+  describe('first step: the email', () => {
+    it('asks for the email only', async () => {
+      await render();
 
-    expect(auth.login).not.toHaveBeenCalled();
-    const messages = Array.from(element.querySelectorAll('.invalid-feedback')).map((node) => node.textContent);
-    expect(messages).toEqual(['Enter a valid email address.', 'Password is required.']);
+      expect(element.querySelector('#email')).not.toBeNull();
+      expect(element.querySelector('#password')).toBeNull();
+      expect(button('Next')).toBeDefined();
+    });
+
+    it('moves on to the password without asking the server anything', async () => {
+      await render();
+
+      await enterEmail('jane@example.com');
+
+      expect(auth.login).not.toHaveBeenCalled();
+      expect(element.querySelector('#email')).toBeNull();
+      expect(element.querySelector('#password')).not.toBeNull();
+      expect(element.querySelector('h1')?.textContent).toBe('Enter your password');
+    });
+
+    it('puts the cursor in the password field', async () => {
+      await render();
+
+      await enterEmail('jane@example.com');
+
+      expect(document.activeElement?.id).toBe('password');
+    });
+
+    it('does not move on without a valid email', async () => {
+      await render();
+
+      await enterEmail('not-an-email');
+
+      expect(feedback()).toEqual(['Enter a valid email address.']);
+      expect(element.querySelector('#password')).toBeNull();
+    });
+
+    it('requires an email', async () => {
+      await render();
+
+      await submit();
+
+      expect(feedback()).toEqual(['Email is required.']);
+    });
+  });
+
+  describe('second step: the password', () => {
+    it('shows which account is signing in, with a way back', async () => {
+      await render();
+      await enterEmail('jane@example.com');
+      expect(element.querySelector('.identity-chip__email')?.textContent).toBe('jane@example.com');
+
+      button('Change').click();
+      await fixture.whenStable();
+
+      expect(element.querySelector('#password')).toBeNull();
+      expect(element.querySelector<HTMLInputElement>('#email')!.value).toBe('');
+      expect(document.activeElement?.id).toBe('email');
+    });
+
+    it('offers a way out for someone who forgot their password, under the password field', async () => {
+      await render();
+      await enterEmail('jane@example.com');
+
+      const link = element.querySelector('#password')!.closest('.mb-4')!.querySelector('.field-foot a');
+
+      expect(link?.textContent).toBe('Forgot password?');
+      expect(link?.getAttribute('href')).toBe('/forgot-password');
+    });
+
+    it('tells password managers which account the password belongs to', async () => {
+      await render();
+      await enterEmail('jane@example.com');
+
+      const username = element.querySelector<HTMLInputElement>('input[autocomplete="username"]')!;
+
+      expect(username.value).toBe('jane@example.com');
+      expect(element.querySelector('#password')?.getAttribute('autocomplete')).toBe('current-password');
+    });
+
+    it('requires a password', async () => {
+      await render();
+      await enterEmail('jane@example.com');
+
+      await submit();
+
+      expect(auth.login).not.toHaveBeenCalled();
+      expect(feedback()).toEqual(['Password is required.']);
+    });
+
+    it('can show and hide the password', async () => {
+      await render();
+      await enterEmail('jane@example.com');
+      const password = element.querySelector<HTMLInputElement>('#password')!;
+      const toggle = element.querySelector<HTMLButtonElement>('.input-icon__action')!;
+      expect(password.type).toBe('password');
+      expect(toggle.getAttribute('aria-label')).toBe('Show password');
+
+      toggle.click();
+      await fixture.whenStable();
+      expect(password.type).toBe('text');
+      expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+
+      toggle.click();
+      await fixture.whenStable();
+      expect(password.type).toBe('password');
+      expect(auth.login).not.toHaveBeenCalled();
+    });
   });
 
   it('signs in and goes to the tasks page', async () => {
     await render();
     auth.login.mockReturnValue(of(buildSession()));
-    type('#email', 'jane@example.com');
-    type('#password', 'Secret123');
 
-    await submit();
+    await signIn('jane@example.com', 'Secret123');
 
     expect(auth.login).toHaveBeenCalledWith({ email: 'jane@example.com', password: 'Secret123' });
     expect(navigateByUrl).toHaveBeenCalledWith('/tasks');
@@ -81,10 +197,8 @@ describe('Login', () => {
     await render();
     auth.login.mockReturnValue(of(buildSession()));
     fixture.componentRef.setInput('returnUrl', '/tasks?filter=done');
-    type('#email', 'jane@example.com');
-    type('#password', 'Secret123');
 
-    await submit();
+    await signIn('jane@example.com', 'Secret123');
 
     expect(navigateByUrl).toHaveBeenCalledWith('/tasks?filter=done');
   });
@@ -93,30 +207,27 @@ describe('Login', () => {
     await render();
     auth.login.mockReturnValue(of(buildSession()));
     fixture.componentRef.setInput('returnUrl', '//evil.example.com');
-    type('#email', 'jane@example.com');
-    type('#password', 'Secret123');
 
-    await submit();
+    await signIn('jane@example.com', 'Secret123');
 
     expect(navigateByUrl).toHaveBeenCalledWith('/tasks');
   });
 
-  it('shows the API message when the credentials are wrong', async () => {
+  it('shows the API message when the credentials are wrong, and stays on the password step', async () => {
     await render();
     auth.login.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 401, error: { title: 'Invalid email or password.' } })),
     );
-    type('#email', 'jane@example.com');
-    type('#password', 'Wrong123');
 
-    await submit();
+    await signIn('jane@example.com', 'Wrong123');
 
     expect(element.querySelector('.alert')?.textContent).toContain('Invalid email or password.');
     expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(element.querySelector('#password')).not.toBeNull();
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
   });
 
-  it('signs in with the demo account in one click', async () => {
+  it('signs in with the demo account in one click, from the first step', async () => {
     await render();
     auth.login.mockReturnValue(of(buildSession()));
 
@@ -124,33 +235,6 @@ describe('Login', () => {
     await fixture.whenStable();
 
     expect(auth.login).toHaveBeenCalledWith({ email: 'demo@taskmanager.dev', password: 'Demo123!' });
-  });
-
-  it('can show and hide the password', async () => {
-    await render();
-    const password = element.querySelector<HTMLInputElement>('#password')!;
-    const toggle = element.querySelector<HTMLButtonElement>('.input-icon__action')!;
-    expect(password.type).toBe('password');
-    expect(toggle.getAttribute('aria-label')).toBe('Show password');
-
-    toggle.click();
-    await fixture.whenStable();
-    expect(password.type).toBe('text');
-    expect(toggle.getAttribute('aria-label')).toBe('Hide password');
-
-    toggle.click();
-    await fixture.whenStable();
-    expect(password.type).toBe('password');
-  });
-
-  it('does not submit the form when the password is revealed', async () => {
-    await render();
-
-    element.querySelector<HTMLButtonElement>('.input-icon__action')!.click();
-    await fixture.whenStable();
-
-    expect(auth.login).not.toHaveBeenCalled();
-    expect(element.querySelector('.invalid-feedback')).toBeNull();
   });
 
   describe('when the email is not confirmed yet', () => {
@@ -165,9 +249,7 @@ describe('Login', () => {
             }),
         ),
       );
-      type('#email', 'jane@example.com');
-      type('#password', 'Secret123');
-      await submit();
+      await signIn('jane@example.com', 'Secret123');
     }
 
     it('explains what to do instead of showing a plain error', async () => {
@@ -218,11 +300,12 @@ describe('Login', () => {
       expect(element.querySelector('.welcome-back .avatar')?.textContent?.trim()).toBe('JD');
     });
 
-    it('only asks for the password', async () => {
+    it('skips the first step and only asks for the password', async () => {
       rememberedUser.set(jane);
       await render();
       auth.login.mockReturnValue(of(buildSession()));
       expect(element.querySelector('#email')).toBeNull();
+      expect(element.querySelector('.identity-chip')).toBeNull();
 
       type('#password', 'Secret123');
       await submit();
@@ -230,7 +313,7 @@ describe('Login', () => {
       expect(auth.login).toHaveBeenCalledWith({ email: 'jane@example.com', password: 'Secret123' });
     });
 
-    it('lets someone else sign in instead', async () => {
+    it('lets someone else sign in instead, starting from the first step', async () => {
       rememberedUser.set(jane);
       await render();
 
@@ -240,6 +323,7 @@ describe('Login', () => {
       expect(auth.forgetUser).toHaveBeenCalled();
       expect(element.querySelector('.welcome-back')).toBeNull();
       expect(element.querySelector<HTMLInputElement>('#email')!.value).toBe('');
+      expect(element.querySelector('#password')).toBeNull();
     });
   });
 });

@@ -38,6 +38,9 @@ export function controlError(control: AbstractControl, label: string): string | 
   if (errors['maxlength']) {
     return `${label} must be at most ${errors['maxlength'].requiredLength} characters.`;
   }
+  if (errors['mismatch']) {
+    return 'The two passwords do not match.';
+  }
   if (errors['pattern']) {
     return `${label} must include an uppercase letter, a lowercase letter and a digit.`;
   }

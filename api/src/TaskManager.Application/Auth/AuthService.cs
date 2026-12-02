@@ -26,7 +26,7 @@ public sealed class AuthService(
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IJwtTokenGenerator tokenGenerator,
-    IEmailConfirmationTokenGenerator confirmationTokens,
+    ISecureTokenGenerator confirmationTokens,
     IEmailConfirmationFlow emailConfirmation,
     IDateTimeProvider clock,
     IValidator<RegisterRequest> registerValidator,

@@ -3,9 +3,9 @@ using TaskManager.Infrastructure.Security;
 
 namespace TaskManager.Infrastructure.Tests.Security;
 
-public class EmailConfirmationTokenGeneratorTests
+public class SecureTokenGeneratorTests
 {
-    private readonly EmailConfirmationTokenGenerator _sut = new();
+    private readonly SecureTokenGenerator _sut = new();
 
     [Fact]
     public void Generate_ReturnsADifferentTokenEveryTime()

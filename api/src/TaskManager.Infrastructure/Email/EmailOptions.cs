@@ -33,4 +33,9 @@ public sealed class EmailOptions
     [Required]
     [Url]
     public string ConfirmationUrl { get; init; } = string.Empty;
+
+    /// <summary>Page of the frontend where a new password is chosen. Gets the same two query parameters.</summary>
+    [Required]
+    [Url]
+    public string PasswordResetUrl { get; init; } = string.Empty;
 }

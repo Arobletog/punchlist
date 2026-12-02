@@ -68,6 +68,15 @@ export class AuthService {
     return this.http.post<void>(`${this.url}/resend-confirmation`, { email });
   }
 
+  /** Has a reset link emailed. Succeeds whether or not the address belongs to an account. */
+  forgotPassword(email: string): Observable<void> {
+    return this.http.post<void>(`${this.url}/forgot-password`, { email });
+  }
+
+  resetPassword(userId: string, token: string, newPassword: string): Observable<void> {
+    return this.http.post<void>(`${this.url}/reset-password`, { userId, token, newPassword });
+  }
+
   /** Replaces the signed-in user's details after they changed their profile or photo. */
   updateUser(user: User): void {
     const session = this.session();

@@ -15,6 +15,20 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
   },
   {
+    path: 'forgot-password',
+    title: 'Forgot password · Punchlist',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+  },
+  {
+    // Opened from the link in the reset email.
+    path: 'reset-password',
+    title: 'Reset password · Punchlist',
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword),
+  },
+  {
     // Opened from the link in the confirmation email, signed in or not.
     path: 'confirm-email',
     title: 'Confirm email · Punchlist',

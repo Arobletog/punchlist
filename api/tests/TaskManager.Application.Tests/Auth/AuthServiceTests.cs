@@ -23,8 +23,8 @@ public class AuthServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IJwtTokenGenerator _tokenGenerator = Substitute.For<IJwtTokenGenerator>();
-    private readonly IEmailConfirmationTokenGenerator _confirmationTokens =
-        Substitute.For<IEmailConfirmationTokenGenerator>();
+    private readonly ISecureTokenGenerator _confirmationTokens =
+        Substitute.For<ISecureTokenGenerator>();
     private readonly IEmailConfirmationFlow _emailConfirmation = Substitute.For<IEmailConfirmationFlow>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
     private readonly AuthService _sut;

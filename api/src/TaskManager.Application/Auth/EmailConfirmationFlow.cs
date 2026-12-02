@@ -23,7 +23,7 @@ public interface IEmailConfirmationFlow
 }
 
 public sealed class EmailConfirmationFlow(
-    IEmailConfirmationTokenGenerator tokenGenerator,
+    ISecureTokenGenerator tokenGenerator,
     IAccountEmailSender emailSender,
     IDateTimeProvider clock,
     ILogger<EmailConfirmationFlow> logger) : IEmailConfirmationFlow

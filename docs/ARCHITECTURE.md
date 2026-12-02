@@ -1,19 +1,19 @@
 # Architecture
 
-How Punchlist is built and why. The diagrams are Mermaid, GitHub renders them as pictures.
+How Punchlist is built. The diagrams are Mermaid, which GitHub renders as pictures.
 
 - [The big picture](#the-big-picture)
 - [Backend layers](#backend-layers)
-- [What happens on a request](#what-happens-on-a-request)
-- [Sign-up and email confirmation](#sign-up-and-email-confirmation)
+- [A request, start to finish](#a-request-start-to-finish)
+- [Accounts: sign-up, confirmation, forgotten passwords](#accounts-sign-up-confirmation-forgotten-passwords)
 - [Profile photos and the storage factory](#profile-photos-and-the-storage-factory)
 - [Audit fields and the activity log](#audit-fields-and-the-activity-log)
 - [Database](#database)
-- [API endpoints](#api-endpoints)
+- [API](#api)
 - [Frontend](#frontend)
 - [Testing](#testing)
 - [Security](#security)
-- [Decisions and trade-offs](#decisions-and-trade-offs)
+- [Trade-offs](#trade-offs)
 - [What I would do next](#what-i-would-do-next)
 
 ## The big picture
@@ -23,7 +23,7 @@ flowchart LR
     user([Browser])
 
     subgraph app [Angular app]
-        pages[Pages and components]
+        pages[Pages]
         http[HTTP client + auth interceptor]
     end
 
@@ -34,30 +34,30 @@ flowchart LR
     end
 
     db[(PostgreSQL)]
-    mail[SMTP server<br/>Mailpit locally]
-    files[File storage<br/>S3 or Azure Blob]
+    mail[SMTP server]
+    files[S3 or Azure Blob]
 
     user --> pages --> http
-    http -- JSON over HTTP, JWT --> controllers
+    http -- JSON + JWT --> controllers
     controllers --> usecases --> adapters
     adapters --> db
     adapters --> mail
     adapters --> files
 ```
 
-The browser only ever talks to the API. The API is the only thing that talks to the database, the
-mail server and the file storage.
+The browser only talks to the API. Only the API talks to the database, the mail server and the file
+storage.
 
 ## Backend layers
 
-The backend follows Clean Architecture. There are four projects and the dependencies only point
-inwards: the business rules do not know that HTTP, PostgreSQL, SMTP or AWS exist.
+Clean Architecture, four projects. Dependencies point inwards: the business rules do not know that
+HTTP, PostgreSQL, SMTP or AWS exist.
 
 ```mermaid
 flowchart TB
-    api["<b>TaskManager.Api</b><br/>controllers, JWT setup, error mapping<br/><i>composition root</i>"]
-    infra["<b>TaskManager.Infrastructure</b><br/>EF Core, repositories, email,<br/>S3 / Azure storage, JWT, hashing"]
-    application["<b>TaskManager.Application</b><br/>use cases, validation,<br/>interfaces (ports)"]
+    api["<b>TaskManager.Api</b><br/>controllers, JWT, error mapping"]
+    infra["<b>TaskManager.Infrastructure</b><br/>EF Core, email, storage, hashing"]
+    application["<b>TaskManager.Application</b><br/>use cases, validation, interfaces"]
     domain["<b>TaskManager.Domain</b><br/>entities and their rules"]
 
     api --> application
@@ -66,46 +66,27 @@ flowchart TB
     application --> domain
 ```
 
-| Project | What is in it | Depends on |
+| Project | Contains | Depends on |
 |---|---|---|
-| **Domain** | `User`, `TaskItem`, `ActivityLogEntry`, `AuditableEntity`. Entities have private setters and guard their own rules. | nothing |
-| **Application** | One service per area (`AuthService`, `TaskService`, `UserService`, `UserManagementService`, `UserPhotoService`, `ActivityLogService`), FluentValidation validators, DTOs, and the interfaces for everything external. | Domain |
+| **Domain** | `User`, `TaskItem`, `ActivityLogEntry`. Private setters, entities guard their own rules. | nothing |
+| **Application** | One service per area, validators, DTOs, and an interface for everything external. | Domain |
 | **Infrastructure** | The implementations of those interfaces. | Application |
-| **Api** | Thin controllers. Turns results into HTTP responses. Wires it all together in `Program.cs`. | Application, Infrastructure (for registration only) |
+| **Api** | Thin controllers and `Program.cs`, which wires it all together. | Application |
 
-The interfaces the Application layer defines, and who implements them:
+The interfaces Application defines, and what implements them:
 
-```mermaid
-flowchart LR
-    subgraph application [Application defines]
-        r1[ITaskRepository<br/>IUserRepository<br/>IActivityLogRepository<br/>IUnitOfWork]
-        r2[IPasswordHasher<br/>IJwtTokenGenerator<br/>IEmailConfirmationTokenGenerator]
-        r3[IAccountEmailSender]
-        r4[IFileStorage]
-        r5[ICurrentUser]
-    end
+| Interface | Implementation |
+|---|---|
+| `ITaskRepository`, `IUserRepository`, `IActivityLogRepository`, `IUnitOfWork` | EF Core |
+| `IPasswordHasher` | PBKDF2 (ASP.NET Core Identity hasher) |
+| `IJwtTokenGenerator`, `ISecureTokenGenerator` | HMAC-SHA256 JWT; random token + SHA-256 |
+| `IAccountEmailSender` | SMTP through MailKit |
+| `IFileStorage` | `S3FileStorage` or `AzureBlobFileStorage` |
+| `ICurrentUser`, `IRequestContext` | Read from the HTTP request, in the Api project |
 
-    subgraph infrastructure [Infrastructure implements]
-        i1[EF Core repositories<br/>AppDbContext]
-        i2[PBKDF2 hasher<br/>JWT generator<br/>random token + SHA-256]
-        i3[AccountEmailSender<br/>+ SmtpEmailSender]
-        i4[S3FileStorage<br/>AzureBlobFileStorage]
-    end
+## A request, start to finish
 
-    subgraph apilayer [Api implements]
-        i5[CurrentUser<br/>reads the JWT]
-    end
-
-    r1 --> i1
-    r2 --> i2
-    r3 --> i3
-    r4 --> i4
-    r5 --> i5
-```
-
-## What happens on a request
-
-Updating a task, start to finish:
+Updating a task:
 
 ```mermaid
 sequenceDiagram
@@ -113,36 +94,29 @@ sequenceDiagram
     participant A as Angular app
     participant C as TasksController
     participant S as TaskService
-    participant R as TaskRepository
     participant D as AppDbContext
     participant DB as PostgreSQL
 
     U->>A: edits a task, clicks Save
-    A->>C: PUT /api/tasks/{id} + Bearer token
-    Note over C: token checked,<br/>account still exists?,<br/>role read from the database
+    A->>C: PUT /api/tasks/{id} + token
+    Note over C: token valid?<br/>account still exists?
     C->>S: UpdateAsync(id, request)
-    S->>S: validate the request
-    S->>R: GetByIdAsync(id)
-    R->>DB: SELECT
-    S->>S: is it the caller's task?<br/>if not: "not found"
-    S->>S: task.UpdateDetails(...)
+    S->>S: validate
+    S->>DB: load the task
+    S->>S: is it the caller's? if not, "not found"
     S->>D: SaveChangesAsync()
-    Note over D: stamps modified_at / modified_by<br/>adds an activity log entry
-    D->>DB: UPDATE + INSERT, one transaction
-    S-->>C: Result with the task
+    Note over D: stamps modified_at / modified_by<br/>adds an activity log row
+    D->>DB: one transaction
+    S-->>C: Result
     C-->>A: 200 + JSON
-    A-->>U: card updates, toast
 ```
 
-Two things worth pointing out:
+- **Expected failures are values.** Services return `Result<T>`. "Not found", "email taken" and
+  validation errors are mapped to status codes in one place. Exceptions are for real bugs.
+- **Ownership is a business rule**, checked in the service. Someone else's task is reported as 404,
+  not 403, so ids cannot be probed.
 
-- **Expected failures are values, not exceptions.** Services return `Result<T>`. "Not found",
-  "email taken" and validation errors are normal outcomes, and `ApiController.Problem` maps them to
-  status codes in one place. Exceptions are kept for real bugs and handled by one global handler.
-- **Ownership is a business rule.** It is checked in the service, not in the controller. A task that
-  belongs to someone else is reported as 404 rather than 403, so ids cannot be probed.
-
-## Sign-up and email confirmation
+## Accounts: sign-up, confirmation, forgotten passwords
 
 A new account cannot sign in until the owner of the mailbox opens the link.
 
@@ -151,73 +125,63 @@ sequenceDiagram
     actor U as Visitor
     participant A as Angular app
     participant API as API
-    participant DB as PostgreSQL
     participant M as Mail server
 
-    U->>A: fills in the register form
-    A->>API: POST /api/auth/register
-    API->>DB: save user (unconfirmed) + hash of a random token
-    API->>M: email with link /confirm-email?userId=..&token=..
-    API-->>A: 201, no access token
-    A-->>U: "Check your inbox"
-
-    U->>A: tries to sign in anyway
-    A->>API: POST /api/auth/login
-    API-->>A: 403 auth.email_not_confirmed
-    A-->>U: "Confirm your email first" + resend button
-
-    U->>A: opens the link from the email
-    A->>API: POST /api/auth/confirm-email
-    API->>DB: token matches and not expired: mark confirmed
-    API-->>A: 204
+    U->>A: registers
+    A->>API: POST /auth/register
+    API->>M: email with a confirmation link
+    API-->>A: 201, no token
+    U->>A: tries to sign in
+    API-->>A: 403 email not confirmed
+    U->>A: opens the link
+    A->>API: POST /auth/confirm-email
     U->>A: signs in
-    A->>API: POST /api/auth/login
-    API-->>A: 200 + access token
+    API-->>A: 200 + token
 ```
 
-- The token is 256 random bits. Only its SHA-256 hash is stored. It lasts 24 hours and asking for a
-  new one cancels the old one.
-- The same flow covers users created by an administrator, and users whose email an administrator
-  changes.
-- The email goes out after the user is saved. If the mail server is down the account still exists,
-  the failure is logged, and the user can ask for the email again.
-- "Email not confirmed" is only answered after the password was checked, and "resend" always answers
-  the same, so neither can be used to find out which emails have accounts.
+A forgotten password works the same way: `POST /auth/forgot-password` emails a link, the page asks
+for the new password, `POST /auth/reset-password` sets it.
+
+| | Confirmation link | Reset link |
+|---|---|---|
+| Valid for | 24 hours | 1 hour |
+| Works | until used | once |
+| Stored as | SHA-256 hash only | SHA-256 hash only |
+| A new one | cancels the old | cancels the old |
+
+- Neither endpoint says whether an email has an account.
+- Using a reset link also confirms the email, since it proves the person can read that mailbox.
+- Emails go out after the user is saved. If sending fails the account still exists and the user can
+  ask again.
+- Sign-in is two steps in the UI (email, then password). The first step asks the server nothing.
 
 ## Profile photos and the storage factory
 
-The use cases know one interface, `IFileStorage`. Which cloud is behind it is decided by a factory
-from configuration. Amazon S3 is the default.
+Use cases know one interface, `IFileStorage`. A factory picks the cloud from configuration.
+Amazon S3 is the default.
 
 ```mermaid
 classDiagram
     class IFileStorage {
         <<interface>>
         UploadAsync(key, content, contentType)
-        OpenReadAsync(key) StoredFile
+        OpenReadAsync(key)
         DeleteAsync(key)
     }
     class IFileStorageFactory {
         <<interface>>
         Create() IFileStorage
-        Create(provider) IFileStorage
     }
     class FileStorageFactory
     class S3FileStorage
     class AzureBlobFileStorage
     class UserPhotoService
-    class StorageOptions {
-        Provider = Aws
-        Aws
-        Azure
-    }
 
     IFileStorage <|.. S3FileStorage
     IFileStorage <|.. AzureBlobFileStorage
     IFileStorageFactory <|.. FileStorageFactory
     FileStorageFactory ..> S3FileStorage : creates
     FileStorageFactory ..> AzureBlobFileStorage : creates
-    FileStorageFactory --> StorageOptions : reads
     UserPhotoService --> IFileStorage : uses
 ```
 
@@ -230,51 +194,38 @@ public IFileStorage Create(StorageProvider provider) => provider switch
 };
 ```
 
-Adding a third provider is one new class and one line in the factory.
+A third provider is one new class and one line here.
 
-- The image type is read from the **first bytes of the file**. The file name and the content type the
-  browser sends are ignored, because both are easy to fake. Only JPEG, PNG and WebP up to 2 MB get
-  through.
-- The bucket stays private. Photos are served by the API (`GET /api/users/{id}/photo`), so the same
-  code works for both providers.
-- Every upload gets a new key and the photo URL carries that version, so browsers can cache a photo
-  forever and still see a new one immediately.
-- The login page shows the photo of the last person who signed in on that browser. It does not look a
-  photo up by email, because that would tell anyone which emails have an account.
+- The image type is read from the file's first bytes, not from its name or the browser's claim.
+  JPEG, PNG and WebP up to 2 MB.
+- The bucket stays private. The API serves the photos.
+- Every upload gets a new key, so a photo URL can be cached forever.
+- The login page shows the photo of the last person who signed in on that browser. It never looks a
+  photo up by email.
 
 ## Audit fields and the activity log
 
-Both are written in one place: `AppDbContext.SaveChangesAsync`. No use case has to remember them.
+Both are written in one place, `AppDbContext.SaveChangesAsync`. No use case has to remember them.
 
 ```mermaid
 flowchart TB
     save["any use case calls SaveChangesAsync()"]
-    tracker{"EF Core change tracker:<br/>what is new, changed, deleted?"}
-    audit["stamp the record<br/>created_at / created_by<br/>modified_at / modified_by"]
-    log["add an activity_log row<br/>who, what, which fields"]
+    tracker{"EF change tracker:<br/>new, changed, deleted?"}
+    audit["stamp created / modified<br/>at and by"]
+    log["add an activity_log row"]
     commit[("one transaction")]
 
     save --> tracker
-    tracker -- "Added / Modified" --> audit
-    tracker -- "Added / Modified / Deleted" --> log
-    audit --> commit
-    log --> commit
+    tracker --> audit --> commit
+    tracker --> log --> commit
 ```
 
-**Audit fields.** `User` and `TaskItem` inherit `AuditableEntity`. On save, new records get the
-"created" stamps and changed records get the "modified" stamps. EF only reports a record as modified
-when a value really changed, so saving an untouched record does not fake an edit. The author is the
-signed-in user, or empty when nobody is signed in (someone registering).
+- **Audit fields.** `users` and `tasks` carry `created_at`, `created_by`, `modified_at`,
+  `modified_by`. A record only counts as modified when a value really changed.
+- **Activity log.** One row per created, updated or deleted record, plus sign-ins: who, what, which
+  fields (names only, never values), and from where (IP, country, browser, device).
 
-**Activity log.** The same hook writes a line per created, updated or deleted record: who, what,
-which fields changed (names only, never values), and where the request came from (IP address,
-country, browser, operating system, device). Which records are followed is configuration
-(`TrackedEntities`), so the log itself knows nothing about tasks or users. Sign-ins are the one thing
-logged by hand, since they change no record. The log keeps plain ids instead of foreign keys, and
-copies the actor's email, so it still reads correctly after the user or the task is deleted.
-
-The details, including how the real address is found behind a proxy and how to reuse the log in
-another application, are in [ACTIVITY_LOG.md](ACTIVITY_LOG.md).
+More in [ACTIVITY_LOG.md](ACTIVITY_LOG.md), including how to reuse it in another app.
 
 ## Database
 
@@ -289,7 +240,7 @@ erDiagram
         string role
         timestamp email_confirmed_at
         string email_confirmation_token_hash
-        timestamp email_confirmation_token_expires_at
+        string password_reset_token_hash
         string photo_key
         timestamp created_at
         uuid created_by
@@ -323,145 +274,120 @@ erDiagram
         string browser
         string operating_system
         string device_type
-        string user_agent
     }
 ```
 
-Deleting a user deletes their tasks. `activity_log` has no foreign keys on purpose.
+Deleting a user deletes their tasks. `activity_log` has no foreign keys on purpose, so it survives
+the deletion of what it describes. The schema comes from EF Core migrations.
 
-The schema is created by EF Core migrations, applied automatically when the API starts in
-Development.
+## API
 
-## API endpoints
-
-Errors come back as `application/problem+json` with a `code`, and validation errors list the fields.
+Errors are `application/problem+json` with a `code`. The full reference is at `/scalar` when the API
+runs.
 
 **Public**
 
-| Method | Route | What it does |
+| Method | Route | Does |
 |---|---|---|
 | POST | `/api/auth/register` | Create an account, email the confirmation link |
-| POST | `/api/auth/confirm-email` | Confirm with the `userId` and `token` from the link |
-| POST | `/api/auth/resend-confirmation` | Send the link again |
+| POST | `/api/auth/confirm-email` | Confirm the email |
+| POST | `/api/auth/resend-confirmation` | Send the confirmation link again |
 | POST | `/api/auth/login` | Get an access token |
+| POST | `/api/auth/forgot-password` | Email a reset link |
+| POST | `/api/auth/reset-password` | Set a new password |
 | GET | `/api/users/{id}/photo` | The photo image |
 | GET | `/api/status` | Health check |
 
 **Signed in**
 
-| Method | Route | What it does |
+| Method | Route | Does |
 |---|---|---|
-| GET, PUT | `/api/users/me` | Read or rename your own account |
-| PUT, DELETE | `/api/users/{id}/photo` | Upload or remove a photo (your own; anyone's for admins) |
-| GET | `/api/tasks?status=Pending` | Your tasks, optional filter |
+| GET, PUT | `/api/users/me` | Read or rename your account |
+| PUT, DELETE | `/api/users/{id}/photo` | Upload or remove a photo |
+| GET, POST | `/api/tasks` | List (optional `?status=`) or create |
 | GET, PUT, DELETE | `/api/tasks/{id}` | One of your tasks |
-| POST | `/api/tasks` | Create a task |
 
-**Administrators only**
+**Administrators**
 
-| Method | Route | What it does |
+| Method | Route | Does |
 |---|---|---|
 | GET, POST | `/api/users` | List or create users |
 | GET, PUT, DELETE | `/api/users/{id}` | One user |
-| GET | `/api/activity-log?page=1&action=Deleted&entityType=User` | The activity log, newest first |
-
-The full reference with request and response shapes is at `/scalar` when the API is running.
+| GET | `/api/activity-log` | The activity log, paged, with filters |
 
 ## Frontend
 
 ```mermaid
 flowchart TB
-    subgraph routes [Routes]
-        direction LR
-        login["/login<br/>/register<br/>/confirm-email"]
-        shell["shell with side menu"]
-    end
-
-    subgraph features [Feature pages]
-        direction LR
-        tasks["/tasks"]
-        profile["/profile"]
-        users["/users<br/><i>admin</i>"]
-        activity["/activity<br/><i>admin</i>"]
-    end
-
-    subgraph state [State and data]
-        direction LR
-        auth["AuthService<br/>session in a signal"]
-        stores["TasksStore, UsersStore<br/>signal stores"]
-        gateways["TasksApi, UsersApi, ActivityApi<br/>thin HTTP gateways"]
-    end
-
+    login["/login · /register<br/>/forgot-password · /reset-password<br/>/confirm-email"]
+    shell["shell with side menu"]
+    tasks["/tasks"]
+    profile["/profile"]
+    users["/users (admin)"]
+    activity["/activity (admin)"]
+    auth["AuthService<br/>session in a signal"]
+    stores["TasksStore, UsersStore"]
+    gateways["TasksApi, UsersApi, ActivityApi"]
     interceptor["auth interceptor<br/>adds the token, handles 401"]
     apiBox[("API")]
 
     login --> auth
     shell --> tasks & profile & users & activity
-    tasks & users --> stores
+    tasks & users --> stores --> gateways
     profile & activity --> gateways
-    stores --> gateways
     auth --> interceptor
     gateways --> interceptor --> apiBox
 ```
 
-- Standalone components, signals, no zone.js, `OnPush` everywhere, lazy-loaded routes.
-- Pages do not call `HttpClient`. They use a store (for lists that change) or a small API gateway.
-- Guards keep signed-out users on the login pages and regular users out of the admin pages. That is
-  only for tidiness, the API checks every request itself.
-- Bootstrap is used for its CSS only. Dialogs are native `<dialog>` elements and the menu is a signal
-  plus CSS, so no Bootstrap JavaScript is shipped.
-- **Responsive**: the side menu is fixed from 992 px up (and can collapse to icons) and becomes a
-  drawer below that. The user list is a grid on wide screens and cards on phones, from the same
-  markup. Checked from 360 px to 2560 px wide.
+- Standalone components, signals, no zone.js, `OnPush`, lazy routes.
+- Pages never call `HttpClient`. They use a store or a small API gateway.
+- Guards only tidy the UI. The API checks every request itself.
+- Bootstrap for CSS only. Dialogs are native `<dialog>`, the menu is a signal plus CSS.
+- **Responsive.** The side menu is fixed from 992 px up and a drawer below. Lists are grids on wide
+  screens and cards on phones, from the same markup. Checked from 360 to 2560 px wide.
 
 ## Testing
 
-| Layer | How it is tested |
+| Layer | How |
 |---|---|
-| Domain | Plain unit tests on the entities |
-| Application | Use cases with the interfaces mocked (NSubstitute) |
-| Infrastructure | Repositories, audit stamping and the activity log against SQLite in memory, so real SQL, constraints and indexes run. The S3 adapter against a mocked AWS client. |
-| Api | Controllers alone, plus end-to-end HTTP tests with `WebApplicationFactory`: the real pipeline with the database, mail server and storage swapped for in-process fakes |
-| Frontend | Services, guards, the interceptor, stores and every page (Vitest + jsdom) |
+| Domain | Unit tests on the entities |
+| Application | Use cases with the interfaces mocked |
+| Infrastructure | Repositories, audit stamps and the activity log on SQLite in memory, so real SQL and constraints run |
+| Api | Controllers alone, plus HTTP tests of the whole pipeline with the database, mail and storage faked |
+| Frontend | Services, guards, stores and every page (Vitest) |
 
-I also ran the whole thing by hand against PostgreSQL, a real SMTP server and both storage emulators,
-and walked every screen in the browser at phone, tablet and desktop sizes.
+I also ran everything by hand against PostgreSQL, a real SMTP inbox and S3, and walked every screen
+in the browser at phone, tablet and desktop sizes.
 
 ## Security
 
-- Passwords are hashed with salted PBKDF2 (the ASP.NET Core Identity hasher).
-- Login gives the same error for an unknown email and a wrong password.
-- JWTs are signed with HMAC-SHA256. On every request the account behind the token is looked up again:
-  a deleted account is refused straight away, and the role comes from the database, not the token, so
-  removing someone's admin rights takes effect on their next request.
-- Administrators cannot delete themselves or change their own role, so there is always one left.
-- Uploads are identified by content, limited in size, stored under server-generated keys and served
-  with `nosniff`.
-- The activity log never contains field values.
+- Passwords: salted PBKDF2. Login gives the same error for an unknown email and a wrong password.
+- On every request the account behind the token is looked up again. A deleted account is refused at
+  once, and the role comes from the database, so removing admin rights applies on the next request.
+- Administrators cannot delete themselves or change their own role, so one always remains.
+- Confirmation and reset tokens are stored hashed, expire, and work once.
+- Uploads are identified by content, size-limited, and stored under server-generated keys.
+- `X-Forwarded-For` is only believed from proxies listed in the configuration.
+- The activity log holds field names, never values.
 
-## Decisions and trade-offs
+## Trade-offs
 
-- **Plain services instead of MediatR/CQRS.** For this number of use cases the extra layer would cost
-  more than it gives. One service method is one use case.
-- **Validation in two places.** Validators give friendly per-field messages. The entities still guard
-  their own rules, so nothing can put them in a bad state by skipping validation.
-- **Repositories and a unit of work on top of EF Core.** The Application layer depends on small
-  interfaces, which keeps EF types out of the business logic and makes it testable without a database.
-- **Time is injected** (`IDateTimeProvider`), so due-date rules, token expiry and audit stamps are
-  deterministic in tests.
-- **Due dates and time zones.** The server works in UTC and does not know the user's time zone. A
-  strict "not in the past" check would reject someone in the Americas picking today in the evening,
-  so the rule allows one day of slack and the date picker limits to the user's local today.
-- **SQLite for data tests.** No Docker needed and constraints really run. The cost is that
-  PostgreSQL-specific behaviour is not covered by the suite.
-- **Token in `localStorage`.** Simple, and fine for a demo. For production I would move to an
-  HttpOnly cookie or a small backend-for-frontend.
+- **Plain services, no MediatR.** For this many use cases the extra layer costs more than it gives.
+- **Validation twice.** Validators give friendly messages. Entities still guard their own rules.
+- **Repositories on top of EF Core.** Keeps EF out of the business logic and makes it testable
+  without a database.
+- **Time is injected**, so date rules, token expiry and audit stamps are deterministic in tests.
+- **Due dates and time zones.** The server is in UTC and does not know the user's zone, so the "not
+  in the past" rule allows one day of slack and the date picker limits to the user's local today.
+- **SQLite for data tests.** No Docker needed, but PostgreSQL-specific behaviour is not covered.
+- **Token in `localStorage`.** Fine for a demo. For production I would use an HttpOnly cookie.
 
 ## What I would do next
 
-- Send emails from a background queue with retries instead of inside the request.
-- Password reset, lockout after failed sign-ins, rate limiting on the public endpoints.
+- Send emails from a background queue with retries.
+- Rate limiting and lockout on sign-in and forgot-password.
+- Sign out other sessions when a password is reset.
 - Run the data tests against real PostgreSQL with Testcontainers.
 - Pagination on the task and user lists.
-- A retention policy for the activity log, which now holds IP addresses.
+- A retention policy for the activity log, which holds IP addresses.
 - A CI pipeline that builds and runs both test suites.

@@ -28,6 +28,11 @@ public sealed class User : AuditableEntity
 
     public DateTime? EmailConfirmationTokenExpiresAt { get; private set; }
 
+    /// <summary>Hash of a pending password reset token. Like the confirmation token, the secret only exists in the email.</summary>
+    public string? PasswordResetTokenHash { get; private set; }
+
+    public DateTime? PasswordResetTokenExpiresAt { get; private set; }
+
     /// <summary>Key of the profile photo in the file storage; null when the user has no photo.</summary>
     public string? PhotoKey { get; private set; }
 
@@ -51,7 +56,45 @@ public sealed class User : AuditableEntity
 
     public void ChangeRole(UserRole role) => Role = ValidateRole(role);
 
-    public void ChangePassword(string passwordHash) => PasswordHash = ValidatePasswordHash(passwordHash);
+    /// <summary>Sets a new password. A reset link that was still pending stops working.</summary>
+    public void ChangePassword(string passwordHash)
+    {
+        PasswordHash = ValidatePasswordHash(passwordHash);
+        ClearPasswordResetToken();
+    }
+
+    public void IssuePasswordResetToken(string tokenHash, DateTime expiresAtUtc)
+    {
+        if (string.IsNullOrWhiteSpace(tokenHash))
+        {
+            throw new DomainException("Password reset token hash is required.");
+        }
+
+        PasswordResetTokenHash = tokenHash;
+        PasswordResetTokenExpiresAt = expiresAtUtc;
+    }
+
+    /// <summary>
+    /// Sets a new password when the token matches the pending one and has not expired. The token
+    /// works once. Whoever opens the link has shown they can read the mailbox, so the email
+    /// address counts as confirmed from then on.
+    /// </summary>
+    public bool ResetPassword(string tokenHash, string newPasswordHash, DateTime nowUtc)
+    {
+        var matches = PasswordResetTokenHash is not null
+            && PasswordResetTokenHash == tokenHash
+            && PasswordResetTokenExpiresAt > nowUtc;
+
+        if (!matches)
+        {
+            return false;
+        }
+
+        ChangePassword(newPasswordHash);
+        MarkEmailConfirmed(nowUtc);
+
+        return true;
+    }
 
     /// <summary>
     /// Changes the email address. A different address has not been proven yet, so it must be confirmed again.
@@ -154,6 +197,12 @@ public sealed class User : AuditableEntity
         }
 
         return normalized;
+    }
+
+    private void ClearPasswordResetToken()
+    {
+        PasswordResetTokenHash = null;
+        PasswordResetTokenExpiresAt = null;
     }
 
     private void ClearConfirmationToken()

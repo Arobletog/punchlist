@@ -205,6 +205,69 @@ public class UserTests
     }
 
     [Fact]
+    public void ResetPassword_WithTheIssuedTokenBeforeItExpires_SetsThePasswordAndUsesUpTheToken()
+    {
+        var user = NewUser();
+        user.IssuePasswordResetToken(TokenHash, Now.AddHours(1));
+
+        user.ResetPassword(TokenHash, "new-hash", Now.AddMinutes(10)).ShouldBeTrue();
+
+        user.PasswordHash.ShouldBe("new-hash");
+        user.PasswordResetTokenHash.ShouldBeNull();
+        user.PasswordResetTokenExpiresAt.ShouldBeNull();
+        user.ResetPassword(TokenHash, "another-hash", Now.AddMinutes(11)).ShouldBeFalse();
+        user.PasswordHash.ShouldBe("new-hash");
+    }
+
+    [Fact]
+    public void ResetPassword_WithAnotherToken_OrAfterExpiry_OrWithoutARequest_ChangesNothing()
+    {
+        var user = NewUser();
+        user.ResetPassword(TokenHash, "new-hash", Now).ShouldBeFalse();
+
+        user.IssuePasswordResetToken(TokenHash, Now.AddHours(1));
+        user.ResetPassword("another-hash", "new-hash", Now).ShouldBeFalse();
+        user.ResetPassword(TokenHash, "new-hash", Now.AddHours(1)).ShouldBeFalse();
+
+        user.PasswordHash.ShouldBe("hash");
+    }
+
+    [Fact]
+    public void ResetPassword_ConfirmsTheEmail_BecauseTheLinkWasReadFromThatMailbox()
+    {
+        var user = NewUser();
+        user.IssuePasswordResetToken(TokenHash, Now.AddHours(1));
+
+        user.ResetPassword(TokenHash, "new-hash", Now);
+
+        user.IsEmailConfirmed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IssuePasswordResetToken_ReplacesAnEarlierOne()
+    {
+        var user = NewUser();
+        user.IssuePasswordResetToken("first", Now.AddHours(1));
+
+        user.IssuePasswordResetToken("second", Now.AddHours(1));
+
+        user.ResetPassword("first", "new-hash", Now).ShouldBeFalse();
+        user.ResetPassword("second", "new-hash", Now).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangePassword_CancelsAPendingResetLink()
+    {
+        var user = NewUser();
+        user.IssuePasswordResetToken(TokenHash, Now.AddHours(1));
+
+        user.ChangePassword("set-by-an-administrator");
+
+        user.ResetPassword(TokenHash, "attackers-choice", Now).ShouldBeFalse();
+        user.PasswordHash.ShouldBe("set-by-an-administrator");
+    }
+
+    [Fact]
     public void SetPhoto_ThenRemovePhoto_TracksTheStorageKey()
     {
         var user = NewUser();
