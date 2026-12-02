@@ -1,0 +1,76 @@
+@if (user(); as user) {
+  <section class="mb-4">
+    <p class="eyebrow mb-1">Account</p>
+    <h1 class="page-title">My profile</h1>
+  </section>
+
+  <div class="row g-3 g-lg-4">
+    <div class="col-12 col-lg-7">
+      <section class="panel h-100" aria-labelledby="profile-details">
+        <h2 id="profile-details" class="h5 mb-3">Photo and name</h2>
+
+        <app-photo-editor
+          [name]="user.fullName"
+          [photoUrl]="photo()"
+          [busy]="photoBusy()"
+          (selected)="uploadPhoto(user, $event)"
+          (removed)="removePhoto(user)"
+        />
+
+        <hr class="my-4" />
+
+        <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="mb-3">
+            <label for="profile-name" class="form-label">Full name</label>
+            <input
+              id="profile-name"
+              type="text"
+              class="form-control"
+              formControlName="fullName"
+              autocomplete="name"
+              [class.is-invalid]="controlError(form.controls.fullName, 'Full name')"
+            />
+            @if (controlError(form.controls.fullName, 'Full name'); as message) {
+              <div class="invalid-feedback">{{ message }}</div>
+            }
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="saving() || form.pristine">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              Save changes
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div class="col-12 col-lg-5">
+      <section class="panel h-100" aria-labelledby="profile-account">
+        <h2 id="profile-account" class="h5 mb-3">Account details</h2>
+
+        <dl class="detail-list mb-0">
+          <div>
+            <dt>Email</dt>
+            <dd class="text-break">
+              {{ user.email }}
+              <span class="status-badge ms-1" data-status="Completed">Confirmed</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Role</dt>
+            <dd>{{ roleLabels[user.role] }}</dd>
+          </div>
+          <div>
+            <dt>Member since</dt>
+            <dd>{{ user.createdAt | date: 'longDate' }}</dd>
+          </div>
+        </dl>
+
+        <p class="form-text mt-3 mb-0">Your email and role can only be changed by an administrator.</p>
+      </section>
+    </div>
+  </div>
+}

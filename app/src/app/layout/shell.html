@@ -1,0 +1,125 @@
+<div class="app-frame" [class.app-frame--collapsed]="collapsed()">
+  <!-- Small screens only: the bar that opens the menu. -->
+  <header class="app-topbar">
+    <button
+      type="button"
+      class="btn btn-icon app-topbar__toggle"
+      aria-controls="main-menu"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <i class="bi fs-4" [class.bi-list]="!menuOpen()" [class.bi-x-lg]="menuOpen()" aria-hidden="true"></i>
+    </button>
+
+    <a class="brand" routerLink="/tasks">
+      <app-logo />
+      Punchlist
+    </a>
+  </header>
+
+  @if (menuOpen()) {
+    <div class="app-sidebar-backdrop" (click)="closeMenu()"></div>
+  }
+
+  <aside id="main-menu" class="app-sidebar" [class.app-sidebar--open]="menuOpen()">
+    <div class="app-sidebar__head">
+      <a class="brand brand--light" routerLink="/tasks" (click)="closeMenu()">
+        <app-logo />
+        <span class="app-sidebar__label">Punchlist</span>
+      </a>
+
+      <button
+        type="button"
+        class="app-sidebar__collapse"
+        [attr.aria-pressed]="collapsed()"
+        [attr.aria-label]="collapsed() ? 'Expand menu' : 'Collapse menu'"
+        [attr.title]="collapsed() ? 'Expand menu' : 'Collapse menu'"
+        (click)="toggleCollapsed()"
+      >
+        <i
+          class="bi"
+          [class.bi-chevron-double-left]="!collapsed()"
+          [class.bi-chevron-double-right]="collapsed()"
+          aria-hidden="true"
+        ></i>
+      </button>
+    </div>
+
+    <nav class="app-sidebar__nav" aria-label="Main">
+      <p class="app-nav__section">Workspace</p>
+      <ul class="app-nav">
+        @for (item of workspace; track item.path) {
+          <li>
+            <a
+              class="app-nav__link"
+              routerLinkActive="app-nav__link--active"
+              ariaCurrentWhenActive="page"
+              [routerLink]="item.path"
+              [attr.title]="collapsed() ? item.label : null"
+              (click)="closeMenu()"
+            >
+              <i class="bi" [class]="item.icon" aria-hidden="true"></i>
+              <span class="app-sidebar__label">{{ item.label }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (auth.isAdmin()) {
+        <p class="app-nav__section">Administration</p>
+        <ul class="app-nav">
+          @for (item of administration; track item.path) {
+            <li>
+              <a
+                class="app-nav__link"
+                routerLinkActive="app-nav__link--active"
+                ariaCurrentWhenActive="page"
+                [routerLink]="item.path"
+                [attr.title]="collapsed() ? item.label : null"
+                (click)="closeMenu()"
+              >
+                <i class="bi" [class]="item.icon" aria-hidden="true"></i>
+                <span class="app-sidebar__label">{{ item.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </nav>
+
+    @if (auth.user(); as user) {
+      <div class="app-sidebar__foot">
+        <a
+          class="account-link"
+          routerLink="/profile"
+          routerLinkActive="account-link--active"
+          title="My profile"
+          (click)="closeMenu()"
+        >
+          <app-avatar [name]="user.fullName" [photoUrl]="photo()" decorative />
+          <span class="account-link__text app-sidebar__label">
+            <span class="fw-semibold small text-truncate">{{ user.fullName }}</span>
+            <span class="account-link__email small text-truncate">{{ user.email }}</span>
+          </span>
+        </a>
+
+        <button
+          type="button"
+          class="app-nav__link app-nav__link--button"
+          [attr.title]="collapsed() ? 'Sign out' : null"
+          (click)="logout()"
+        >
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+          <span class="app-sidebar__label">Sign out</span>
+        </button>
+      </div>
+    }
+  </aside>
+
+  <main class="app-content">
+    <div class="app-content__inner">
+      <router-outlet />
+    </div>
+  </main>
+</div>

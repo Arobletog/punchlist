@@ -1,0 +1,87 @@
+<dialog appModal aria-labelledby="task-form-title" (dismissed)="cancel()">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <header class="d-flex align-items-center justify-content-between px-4 pt-4">
+      <h2 id="task-form-title" class="h5 mb-0">{{ isEdit() ? 'Edit task' : 'New task' }}</h2>
+      <button type="button" class="btn-close" aria-label="Close" [disabled]="saving()" (click)="cancel()"></button>
+    </header>
+
+    <div class="p-4">
+      @if (formError(); as message) {
+        <div class="alert alert-danger py-2" role="alert">{{ message }}</div>
+      }
+
+      <div class="mb-3">
+        <label for="task-title" class="form-label">Title</label>
+        <input
+          id="task-title"
+          type="text"
+          class="form-control"
+          formControlName="title"
+          placeholder="What needs to be done?"
+          autocomplete="off"
+          autofocus
+          [class.is-invalid]="controlError(form.controls.title, 'Title')"
+        />
+        @if (controlError(form.controls.title, 'Title'); as message) {
+          <div class="invalid-feedback">{{ message }}</div>
+        }
+      </div>
+
+      <div class="mb-3">
+        <label for="task-description" class="form-label">
+          Description <span class="text-secondary fw-normal">(optional)</span>
+        </label>
+        <textarea
+          id="task-description"
+          class="form-control"
+          rows="3"
+          formControlName="description"
+          [class.is-invalid]="controlError(form.controls.description, 'Description')"
+        ></textarea>
+        @if (controlError(form.controls.description, 'Description'); as message) {
+          <div class="invalid-feedback">{{ message }}</div>
+        }
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12" [class.col-sm-6]="isEdit()">
+          <label for="task-due-date" class="form-label">
+            Due date <span class="text-secondary fw-normal">(optional)</span>
+          </label>
+          <input
+            id="task-due-date"
+            type="date"
+            class="form-control"
+            formControlName="dueDate"
+            [attr.min]="isEdit() ? null : today"
+            [class.is-invalid]="controlError(form.controls.dueDate, 'Due date')"
+          />
+          @if (controlError(form.controls.dueDate, 'Due date'); as message) {
+            <div class="invalid-feedback">{{ message }}</div>
+          }
+        </div>
+
+        @if (isEdit()) {
+          <div class="col-12 col-sm-6">
+            <label for="task-status" class="form-label">Status</label>
+            <select id="task-status" class="form-select" formControlName="status">
+              @for (status of statuses; track status) {
+                <option [value]="status">{{ statusLabels[status] }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    </div>
+
+    <footer class="dialog-actions px-4 pb-4">
+      <button type="button" class="btn btn-light" [disabled]="saving()" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving()">
+        @if (saving()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        }
+        {{ isEdit() ? 'Save changes' : 'Create task' }}
+      </button>
+    </footer>
+  </form>
+</dialog>

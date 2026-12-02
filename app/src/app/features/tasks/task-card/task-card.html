@@ -1,0 +1,57 @@
+<article class="task-card h-100" [class.task-card--completed]="completed()">
+  <div class="d-flex align-items-start gap-3">
+    <button
+      type="button"
+      class="task-check"
+      [class.task-check--done]="completed()"
+      [disabled]="busy()"
+      [attr.aria-label]="completed() ? 'Mark as pending' : 'Mark as completed'"
+      [attr.aria-pressed]="completed()"
+      (click)="toggleCompleted.emit()"
+    >
+      @if (busy()) {
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      } @else if (completed()) {
+        <i class="bi bi-check-lg" aria-hidden="true"></i>
+      }
+    </button>
+
+    <div class="flex-grow-1 min-w-0">
+      <h3 class="task-title">{{ task().title }}</h3>
+      @if (task().description; as description) {
+        <p class="task-description">{{ description }}</p>
+      }
+    </div>
+  </div>
+
+  <footer class="d-flex align-items-center justify-content-between gap-2 mt-auto pt-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="status-badge" [attr.data-status]="task().status">{{ statusLabel() }}</span>
+
+      @if (task().dueDate; as dueDate) {
+        <span class="due-date" [class.due-date--overdue]="overdue()">
+          <i class="bi bi-calendar3" aria-hidden="true"></i>
+          {{ dueDate | date: 'mediumDate' }}
+          @if (overdue()) {
+            <span>· overdue</span>
+          }
+        </span>
+      }
+    </div>
+
+    <div class="d-flex gap-1">
+      <button type="button" class="btn btn-icon" [disabled]="busy()" aria-label="Edit task" (click)="edit.emit()">
+        <i class="bi bi-pencil" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="btn btn-icon btn-icon--danger"
+        [disabled]="busy()"
+        aria-label="Delete task"
+        (click)="remove.emit()"
+      >
+        <i class="bi bi-trash3" aria-hidden="true"></i>
+      </button>
+    </div>
+  </footer>
+</article>

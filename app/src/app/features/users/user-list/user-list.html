@@ -1,0 +1,141 @@
+<section class="page-header mb-4">
+  <div>
+    <p class="eyebrow mb-1">Administration</p>
+    <h1 class="page-title">Users</h1>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreate()">
+    <i class="bi bi-person-plus me-1" aria-hidden="true"></i>
+    New user
+  </button>
+</section>
+
+<section class="toolbar mb-4" aria-label="Filters">
+  <p class="text-secondary mb-0" aria-live="polite">
+    @if (!store.loading() && !store.loadError()) {
+      {{ visibleUsers().length }} of {{ store.users().length }} users
+    }
+  </p>
+
+  <div class="search-box">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input
+      #searchInput
+      type="search"
+      class="form-control"
+      placeholder="Search by name or email"
+      aria-label="Search users"
+      [value]="search()"
+      (input)="search.set(searchInput.value)"
+    />
+  </div>
+</section>
+
+@if (store.loading()) {
+  <div class="state-panel" role="status">
+    <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
+    <p class="text-secondary mb-0">Loading users…</p>
+  </div>
+} @else if (store.loadError(); as error) {
+  <div class="state-panel" role="alert">
+    <i class="bi bi-wifi-off state-panel__icon text-danger" aria-hidden="true"></i>
+    <h2 class="h5">We couldn't load the users</h2>
+    <p class="text-secondary">{{ error }}</p>
+    <button type="button" class="btn btn-outline-primary" (click)="store.load()">Try again</button>
+  </div>
+} @else if (visibleUsers().length === 0) {
+  <div class="state-panel">
+    <i class="bi bi-people state-panel__icon" aria-hidden="true"></i>
+    <h2 class="h5">No users match your search</h2>
+    <button type="button" class="btn btn-outline-primary" (click)="search.set('')">Clear search</button>
+  </div>
+} @else {
+  <!-- One list for every screen size: a table-like grid from the md breakpoint up, stacked cards below. -->
+  <div class="user-list" role="table" aria-label="Users">
+    <div class="user-list__head" role="row">
+      <span role="columnheader">User</span>
+      <span role="columnheader">Role</span>
+      <span role="columnheader">Email status</span>
+      <span role="columnheader">Created</span>
+      <span role="columnheader" class="text-end">Actions</span>
+    </div>
+
+    @for (user of visibleUsers(); track user.id) {
+      <div class="user-row" role="row">
+        <div class="user-row__identity" role="cell">
+          <app-avatar [name]="user.fullName" [photoUrl]="photoUrl(user)" decorative />
+          <div class="min-w-0">
+            <div class="user-name">
+              {{ user.fullName }}
+              @if (user.id === currentUserId()) {
+                <span class="text-secondary fw-normal">(you)</span>
+              }
+            </div>
+            <div class="user-email">{{ user.email }}</div>
+          </div>
+        </div>
+
+        <div class="user-row__role" role="cell">
+          <span class="role-badge" [attr.data-role]="user.role">{{ roleLabels[user.role] }}</span>
+        </div>
+
+        <div class="user-row__status" role="cell">
+          @if (user.isEmailConfirmed) {
+            <span class="status-badge" data-status="Completed">Confirmed</span>
+          } @else {
+            <span class="status-badge" data-status="Pending">Awaiting confirmation</span>
+          }
+        </div>
+
+        <div class="user-row__created" role="cell">
+          <span class="d-md-none">Created </span>{{ user.createdAt | date: 'mediumDate' }}
+        </div>
+
+        <div class="user-row__actions" role="cell">
+          <button
+            type="button"
+            class="btn btn-icon"
+            [attr.aria-label]="'Edit ' + user.fullName"
+            (click)="openEdit(user)"
+          >
+            <i class="bi bi-pencil" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="btn btn-icon btn-icon--danger"
+            [disabled]="user.id === currentUserId()"
+            [attr.aria-label]="'Delete ' + user.fullName"
+            [attr.title]="user.id === currentUserId() ? 'You cannot delete your own account' : null"
+            (click)="pendingDelete.set(user)"
+          >
+            <i class="bi bi-trash3" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (formOpen()) {
+  <app-user-form-dialog
+    [user]="editing()"
+    [isSelf]="editing()?.id === currentUserId()"
+    [saving]="saving()"
+    [photoBusy]="photoBusy()"
+    [error]="saveError()"
+    (saved)="save($event)"
+    (photoSelected)="changePhoto($event)"
+    (photoRemoved)="changePhoto(null)"
+    (cancelled)="closeForm()"
+  />
+}
+
+@if (pendingDelete(); as user) {
+  <app-confirm-dialog
+    title="Delete user?"
+    [message]="user.fullName + ' (' + user.email + ') and all of their tasks will be permanently removed.'"
+    confirmLabel="Delete"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

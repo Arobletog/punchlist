@@ -1,0 +1,321 @@
+using NSubstitute;
+using Shouldly;
+using TaskManager.Application.Abstractions;
+using TaskManager.Application.Auth;
+using TaskManager.Application.Common;
+using TaskManager.Domain.Entities;
+using TaskManager.Domain.Enums;
+
+namespace TaskManager.Application.Tests.Auth;
+
+public class AuthServiceTests
+{
+    private const string Password = "Secret123";
+    private const string ConfirmationToken = "confirmation-token";
+    private const string ConfirmationTokenHash = "confirmation-token-hash";
+    private static readonly DateTime Now = new(2026, 1, 15, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly AccessToken Token = new("jwt-token", Now.AddHours(1));
+
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IActivityLogRepository _activityLog = Substitute.For<IActivityLogRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
+    private readonly IJwtTokenGenerator _tokenGenerator = Substitute.For<IJwtTokenGenerator>();
+    private readonly IEmailConfirmationTokenGenerator _confirmationTokens =
+        Substitute.For<IEmailConfirmationTokenGenerator>();
+    private readonly IEmailConfirmationFlow _emailConfirmation = Substitute.For<IEmailConfirmationFlow>();
+    private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
+    private readonly AuthService _sut;
+
+    public AuthServiceTests()
+    {
+        _clock.UtcNow.Returns(Now);
+        _passwordHasher.Hash(Password).Returns("hashed");
+        _passwordHasher.Verify("hashed", Password).Returns(true);
+        _tokenGenerator.Generate(Arg.Any<User>()).Returns(Token);
+        _confirmationTokens.Hash(ConfirmationToken).Returns(ConfirmationTokenHash);
+        _emailConfirmation.IssueToken(Arg.Any<User>()).Returns(ConfirmationToken);
+
+        _sut = new AuthService(
+            _users,
+            _activityLog,
+            _unitOfWork,
+            _passwordHasher,
+            _tokenGenerator,
+            _confirmationTokens,
+            _emailConfirmation,
+            _clock,
+            new RegisterRequestValidator(),
+            new LoginRequestValidator(),
+            new ConfirmEmailRequestValidator(),
+            new ResendConfirmationRequestValidator());
+    }
+
+    [Fact]
+    public async Task RegisterAsync_WithValidRequest_StoresAnUnconfirmedUserWithHashedPassword()
+    {
+        var request = new RegisterRequest("Jane@Example.com", "Jane Doe", Password);
+
+        var result = await _sut.RegisterAsync(request, CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value!.Email.ShouldBe("jane@example.com");
+        result.Value.IsEmailConfirmed.ShouldBeFalse();
+        _users.Received(1).Add(Arg.Is<User>(user =>
+            user.Email == "jane@example.com" && user.PasswordHash == "hashed" && !user.IsEmailConfirmed));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegisterAsync_SendsTheConfirmationEmail_OnlyAfterTheUserIsSaved()
+    {
+        var request = new RegisterRequest("jane@example.com", "Jane Doe", Password);
+
+        await _sut.RegisterAsync(request, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            _emailConfirmation.IssueToken(Arg.Any<User>());
+            _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            _emailConfirmation.SendAsync(Arg.Any<User>(), ConfirmationToken, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task RegisterAsync_DoesNotSignTheUserIn()
+    {
+        await _sut.RegisterAsync(new RegisterRequest("jane@example.com", "Jane Doe", Password), CancellationToken.None);
+
+        _tokenGenerator.DidNotReceive().Generate(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task RegisterAsync_WhenEmailIsTaken_ReturnsConflictAndDoesNotStoreUserOrSendEmail()
+    {
+        _users.ExistsByEmailAsync("jane@example.com", Arg.Any<CancellationToken>()).Returns(true);
+        var request = new RegisterRequest("JANE@example.com", "Jane Doe", Password);
+
+        var result = await _sut.RegisterAsync(request, CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.EmailAlreadyRegistered);
+        _users.DidNotReceive().Add(Arg.Any<User>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+    }
+
+    [Theory]
+    [InlineData("not-an-email", "Jane Doe", Password, nameof(RegisterRequest.Email))]
+    [InlineData("jane@example.com", "", Password, nameof(RegisterRequest.FullName))]
+    [InlineData("jane@example.com", "Jane Doe", "Sh0rt", nameof(RegisterRequest.Password))]
+    [InlineData("jane@example.com", "Jane Doe", "alllowercase1", nameof(RegisterRequest.Password))]
+    [InlineData("jane@example.com", "Jane Doe", "ALLUPPERCASE1", nameof(RegisterRequest.Password))]
+    [InlineData("jane@example.com", "Jane Doe", "NoDigitsHere", nameof(RegisterRequest.Password))]
+    public async Task RegisterAsync_WithInvalidRequest_ReturnsValidationError(
+        string email,
+        string fullName,
+        string password,
+        string invalidField)
+    {
+        var result = await _sut.RegisterAsync(new RegisterRequest(email, fullName, password), CancellationToken.None);
+
+        result.Error!.Type.ShouldBe(ErrorType.Validation);
+        result.Error.ValidationErrors!.Keys.ShouldBe([invalidField]);
+        _users.DidNotReceive().Add(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithValidCredentialsAndConfirmedEmail_ReturnsToken()
+    {
+        var user = ExistingUser(confirmed: true);
+
+        var result = await _sut.LoginAsync(new LoginRequest(" JANE@example.com ", Password), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value!.AccessToken.ShouldBe(Token.Value);
+        result.Value.ExpiresAtUtc.ShouldBe(Token.ExpiresAtUtc);
+        result.Value.User.Id.ShouldBe(user.Id);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenSuccessful_RecordsTheSignInInTheActivityLog()
+    {
+        var user = ExistingUser(confirmed: true);
+
+        await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), CancellationToken.None);
+
+        _activityLog.Received(1).Add(Arg.Is<ActivityLogEntry>(entry =>
+            entry.Action == ActivityAction.SignedIn && entry.ActorId == user.Id && entry.OccurredAt == Now));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, "Wrong123")]
+    [InlineData(false, Password)]
+    public async Task LoginAsync_WhenRefused_RecordsNoSignIn(bool confirmed, string password)
+    {
+        ExistingUser(confirmed);
+
+        await _sut.LoginAsync(new LoginRequest("jane@example.com", password), CancellationToken.None);
+
+        _activityLog.DidNotReceive().Add(Arg.Any<ActivityLogEntry>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_BeforeTheEmailIsConfirmed_IsRefusedWithoutIssuingAToken()
+    {
+        ExistingUser(confirmed: false);
+
+        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", Password), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.EmailNotConfirmed);
+        result.Error!.Type.ShouldBe(ErrorType.Forbidden);
+        _tokenGenerator.DidNotReceive().Generate(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithWrongPasswordOnAnUnconfirmedAccount_DoesNotRevealThatItIsUnconfirmed()
+    {
+        ExistingUser(confirmed: false);
+
+        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", "Wrong123"), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.InvalidCredentials);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithWrongPassword_ReturnsInvalidCredentials()
+    {
+        ExistingUser(confirmed: true);
+
+        var result = await _sut.LoginAsync(new LoginRequest("jane@example.com", "Wrong123"), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.InvalidCredentials);
+        _tokenGenerator.DidNotReceive().Generate(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithUnknownEmail_ReturnsSameErrorAsWrongPassword()
+    {
+        var result = await _sut.LoginAsync(new LoginRequest("nobody@example.com", Password), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.InvalidCredentials);
+    }
+
+    [Theory]
+    [InlineData("", Password)]
+    [InlineData("jane@example.com", "")]
+    public async Task LoginAsync_WithMissingFields_ReturnsValidationError(string email, string password)
+    {
+        var result = await _sut.LoginAsync(new LoginRequest(email, password), CancellationToken.None);
+
+        result.Error!.Type.ShouldBe(ErrorType.Validation);
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_WithTheIssuedToken_ConfirmsTheUserAndSaves()
+    {
+        var user = ExistingUser(confirmed: false);
+        user.IssueEmailConfirmationToken(ConfirmationTokenHash, Now.AddHours(24));
+
+        var result = await _sut.ConfirmEmailAsync(
+            new ConfirmEmailRequest(user.Id, ConfirmationToken), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        user.IsEmailConfirmed.ShouldBeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_WithAWrongToken_IsRejectedAndNothingIsSaved()
+    {
+        var user = ExistingUser(confirmed: false);
+        user.IssueEmailConfirmationToken(ConfirmationTokenHash, Now.AddHours(24));
+        _confirmationTokens.Hash("forged").Returns("forged-hash");
+
+        var result = await _sut.ConfirmEmailAsync(new ConfirmEmailRequest(user.Id, "forged"), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.InvalidConfirmationLink);
+        user.IsEmailConfirmed.ShouldBeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_WithAnExpiredToken_IsRejected()
+    {
+        var user = ExistingUser(confirmed: false);
+        user.IssueEmailConfirmationToken(ConfirmationTokenHash, Now.AddMinutes(-1));
+
+        var result = await _sut.ConfirmEmailAsync(
+            new ConfirmEmailRequest(user.Id, ConfirmationToken), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.InvalidConfirmationLink);
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_ForAnUnknownUser_ReturnsTheSameErrorAsAWrongToken()
+    {
+        var result = await _sut.ConfirmEmailAsync(
+            new ConfirmEmailRequest(Guid.NewGuid(), ConfirmationToken), CancellationToken.None);
+
+        result.Error.ShouldBe(AuthErrors.InvalidConfirmationLink);
+    }
+
+    [Fact]
+    public async Task ConfirmEmailAsync_WithAnEmptyToken_ReturnsValidationError()
+    {
+        var result = await _sut.ConfirmEmailAsync(new ConfirmEmailRequest(Guid.NewGuid(), ""), CancellationToken.None);
+
+        result.Error!.Type.ShouldBe(ErrorType.Validation);
+        await _users.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
+    }
+
+    [Fact]
+    public async Task ResendConfirmationAsync_ForAnUnconfirmedUser_IssuesANewTokenAndSendsIt()
+    {
+        var user = ExistingUser(confirmed: false);
+
+        var result = await _sut.ResendConfirmationAsync(
+            new ResendConfirmationRequest("Jane@example.com"), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        _emailConfirmation.Received(1).IssueToken(user);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _emailConfirmation.Received(1).SendAsync(user, ConfirmationToken, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ResendConfirmationAsync_ForAConfirmedUser_SucceedsWithoutSendingAnything()
+    {
+        ExistingUser(confirmed: true);
+
+        var result = await _sut.ResendConfirmationAsync(
+            new ResendConfirmationRequest("jane@example.com"), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ResendConfirmationAsync_ForAnUnknownEmail_SucceedsSoAccountsCannotBeDiscovered()
+    {
+        var result = await _sut.ResendConfirmationAsync(
+            new ResendConfirmationRequest("nobody@example.com"), CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        await _emailConfirmation.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
+    }
+
+    private User ExistingUser(bool confirmed)
+    {
+        var user = User.Create("jane@example.com", "Jane Doe", "hashed");
+
+        if (confirmed)
+        {
+            user.MarkEmailConfirmed(Now.AddDays(-1));
+        }
+
+        _users.GetByEmailAsync("jane@example.com", Arg.Any<CancellationToken>()).Returns(user);
+        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        return user;
+    }
+}

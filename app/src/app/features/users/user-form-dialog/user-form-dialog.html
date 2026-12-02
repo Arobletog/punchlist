@@ -1,0 +1,109 @@
+<dialog appModal aria-labelledby="user-form-title" (dismissed)="cancel()">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <header class="d-flex align-items-center justify-content-between px-4 pt-4">
+      <h2 id="user-form-title" class="h5 mb-0">{{ isEdit() ? 'Edit user' : 'New user' }}</h2>
+      <button type="button" class="btn-close" aria-label="Close" [disabled]="saving()" (click)="cancel()"></button>
+    </header>
+
+    <div class="p-4">
+      @if (formError(); as message) {
+        <div class="alert alert-danger py-2" role="alert">{{ message }}</div>
+      }
+
+      @if (user(); as existing) {
+        <app-photo-editor
+          class="d-block mb-4"
+          [name]="existing.fullName"
+          [photoUrl]="photo()"
+          [busy]="photoBusy()"
+          (selected)="photoSelected.emit($event)"
+          (removed)="photoRemoved.emit()"
+        />
+      }
+
+      <div class="mb-3">
+        <label for="user-name" class="form-label">Full name</label>
+        <input
+          id="user-name"
+          type="text"
+          class="form-control"
+          formControlName="fullName"
+          autocomplete="off"
+          autofocus
+          [class.is-invalid]="controlError(form.controls.fullName, 'Full name')"
+        />
+        @if (controlError(form.controls.fullName, 'Full name'); as message) {
+          <div class="invalid-feedback">{{ message }}</div>
+        }
+      </div>
+
+      <div class="mb-3">
+        <label for="user-email" class="form-label">Email</label>
+        <input
+          id="user-email"
+          type="email"
+          class="form-control"
+          formControlName="email"
+          autocomplete="off"
+          aria-describedby="user-email-help"
+          [class.is-invalid]="controlError(form.controls.email, 'Email')"
+        />
+        @if (controlError(form.controls.email, 'Email'); as message) {
+          <div class="invalid-feedback">{{ message }}</div>
+        } @else {
+          <div id="user-email-help" class="form-text">
+            @if (isEdit()) {
+              Changing the address sends a new confirmation link; the user cannot sign in until they open it.
+            } @else {
+              The user receives a confirmation link and can sign in once they open it.
+            }
+          </div>
+        }
+      </div>
+
+      <div class="row g-3">
+        <div class="col-12 col-sm-6">
+          <label for="user-role" class="form-label">Role</label>
+          <select id="user-role" class="form-select" formControlName="role" aria-describedby="user-role-help">
+            @for (role of roles; track role) {
+              <option [value]="role">{{ roleLabels[role] }}</option>
+            }
+          </select>
+          @if (isSelf()) {
+            <div id="user-role-help" class="form-text">You cannot change your own role.</div>
+          }
+        </div>
+
+        <div class="col-12 col-sm-6">
+          <label for="user-password" class="form-label">
+            {{ isEdit() ? 'New password' : 'Password' }}
+            @if (isEdit()) {
+              <span class="text-secondary fw-normal">(optional)</span>
+            }
+          </label>
+          <input
+            id="user-password"
+            type="password"
+            class="form-control"
+            formControlName="password"
+            autocomplete="new-password"
+            [class.is-invalid]="controlError(form.controls.password, 'Password')"
+          />
+          @if (controlError(form.controls.password, 'Password'); as message) {
+            <div class="invalid-feedback">{{ message }}</div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <footer class="dialog-actions px-4 pb-4">
+      <button type="button" class="btn btn-light" [disabled]="saving()" (click)="cancel()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving()">
+        @if (saving()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        }
+        {{ isEdit() ? 'Save changes' : 'Create user' }}
+      </button>
+    </footer>
+  </form>
+</dialog>

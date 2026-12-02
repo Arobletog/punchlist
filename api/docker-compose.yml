@@ -1,0 +1,61 @@
+# Local services for development. Settings match appsettings.Development.json.
+#
+#   docker compose up -d                    PostgreSQL + mail catcher + S3 emulator (the default setup)
+#   docker compose --profile azure up -d    additionally starts the Azure Blob Storage emulator
+services:
+  postgres:
+    image: postgres:18
+    container_name: taskmanager-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: taskmanager
+      POSTGRES_USER: taskmanager
+      POSTGRES_PASSWORD: taskmanager
+    ports:
+      - "5432:5432"
+    volumes:
+      - taskmanager-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskmanager -d taskmanager"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Catches every email the API sends. Read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: taskmanager-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # web inbox
+
+  # Amazon S3 emulator (the default storage provider). The API creates the bucket on start-up.
+  s3:
+    image: localstack/localstack:3.8
+    container_name: taskmanager-s3
+    restart: unless-stopped
+    environment:
+      SERVICES: s3
+      PERSISTENCE: 1
+    ports:
+      - "4566:4566"
+    volumes:
+      - taskmanager-s3data:/var/lib/localstack
+
+  # Azure Blob Storage emulator. Only needed when Storage:Provider is "Azure".
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: taskmanager-azurite
+    profiles: ["azure"]
+    restart: unless-stopped
+    command: azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+    ports:
+      - "10000:10000"
+    volumes:
+      - taskmanager-azuritedata:/data
+
+volumes:
+  taskmanager-pgdata:
+  taskmanager-s3data:
+  taskmanager-azuritedata:

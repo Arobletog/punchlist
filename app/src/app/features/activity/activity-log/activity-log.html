@@ -1,0 +1,112 @@
+<section class="page-header mb-4">
+  <div>
+    <p class="eyebrow mb-1">Administration</p>
+    <h1 class="page-title">Activity log</h1>
+  </div>
+  <button type="button" class="btn btn-outline-primary" [disabled]="loading()" (click)="refresh()">
+    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+    Refresh
+  </button>
+</section>
+
+<section class="toolbar mb-4" aria-label="Filters">
+  <div class="filter-selects">
+    <select #actionSelect class="form-select" aria-label="Filter by action" (change)="setAction(actionSelect.value)">
+      <option value="" [selected]="action() === null">All actions</option>
+      @for (option of actions; track option) {
+        <option [value]="option" [selected]="action() === option">{{ actionLabels[option] }}</option>
+      }
+    </select>
+
+    <select #typeSelect class="form-select" aria-label="Filter by record type" (change)="setEntityType(typeSelect.value)">
+      <option value="" [selected]="entityType() === null">All records</option>
+      @for (option of entityTypes; track option) {
+        <option [value]="option" [selected]="entityType() === option">{{ option }}s</option>
+      }
+    </select>
+  </div>
+
+  <p class="text-secondary mb-0" aria-live="polite">
+    @if (result(); as page) {
+      {{ page.totalCount }} {{ page.totalCount === 1 ? 'entry' : 'entries' }}
+    }
+  </p>
+</section>
+
+@if (loadError(); as error) {
+  <div class="state-panel" role="alert">
+    <i class="bi bi-wifi-off state-panel__icon text-danger" aria-hidden="true"></i>
+    <h2 class="h5">We couldn't load the activity log</h2>
+    <p class="text-secondary">{{ error }}</p>
+    <button type="button" class="btn btn-outline-primary" (click)="refresh()">Try again</button>
+  </div>
+} @else if (!result()) {
+  <div class="state-panel" role="status">
+    <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
+    <p class="text-secondary mb-0">Loading activity…</p>
+  </div>
+} @else if (rows().length === 0) {
+  <div class="state-panel">
+    <i class="bi bi-clock-history state-panel__icon" aria-hidden="true"></i>
+    @if (hasFilters()) {
+      <h2 class="h5">Nothing matches these filters</h2>
+      <button type="button" class="btn btn-outline-primary" (click)="clearFilters()">Clear filters</button>
+    } @else {
+      <h2 class="h5">No activity yet</h2>
+      <p class="text-secondary mb-0">Changes to tasks and users will appear here.</p>
+    }
+  </div>
+} @else {
+  <ol class="activity-list" [class.activity-list--loading]="loading()">
+    @for (row of rows(); track row.entry.id) {
+      <li class="activity-item">
+        <span class="activity-icon" [attr.data-action]="row.entry.action">
+          <i class="bi" [class]="icons[row.entry.action]" aria-hidden="true"></i>
+        </span>
+
+        <div class="activity-item__body">
+          <p class="activity-item__text">
+            <strong>{{ row.sentence.actor }}</strong>
+            {{ row.sentence.verb }}
+            @if (row.sentence.target; as target) {
+              <strong>{{ target }}</strong>
+            }
+          </p>
+          @if (row.entry.changes; as changes) {
+            <p class="activity-item__changes">Changed: {{ changes }}</p>
+          }
+        </div>
+
+        <time class="activity-item__time" [attr.datetime]="row.entry.occurredAt">
+          {{ row.entry.occurredAt | date: 'MMM d, y, h:mm a' }}
+        </time>
+      </li>
+    }
+  </ol>
+
+  @if (result(); as page) {
+    @if (page.totalPages > 1) {
+      <nav class="pager" aria-label="Activity log pages">
+        <button
+          type="button"
+          class="btn btn-light"
+          [disabled]="loading() || page.page <= 1"
+          (click)="load(page.page - 1)"
+        >
+          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          Newer
+        </button>
+        <span class="text-secondary small">Page {{ page.page }} of {{ page.totalPages }}</span>
+        <button
+          type="button"
+          class="btn btn-light"
+          [disabled]="loading() || page.page >= page.totalPages"
+          (click)="load(page.page + 1)"
+        >
+          Older
+          <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+      </nav>
+    }
+  }
+}

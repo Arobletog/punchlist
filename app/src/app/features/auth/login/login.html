@@ -1,0 +1,128 @@
+<app-auth-layout>
+  @if (remembered(); as user) {
+    <div class="welcome-back">
+      <app-avatar [name]="user.fullName" [photoUrl]="rememberedPhoto()" size="xl" decorative />
+      <h1 class="auth-title">Welcome back, {{ user.fullName.split(' ')[0] }}</h1>
+      <p class="text-secondary mb-0 text-break">{{ user.email }}</p>
+      <button type="button" class="btn btn-link btn-sm p-0 mt-1" (click)="useAnotherAccount()">
+        Not you? Use another account
+      </button>
+    </div>
+  } @else {
+    <p class="eyebrow mb-2">Sign in</p>
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="text-secondary mb-4">Sign in to manage your tasks.</p>
+  }
+
+  @if (errorMessage(); as message) {
+    <div class="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert">
+      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+      <span>{{ message }}</span>
+    </div>
+  }
+
+  @if (unconfirmedEmail(); as email) {
+    <div class="alert alert-warning" role="alert">
+      <div class="d-flex gap-2">
+        <i class="bi bi-envelope-exclamation-fill" aria-hidden="true"></i>
+        <div class="min-w-0">
+          <div class="fw-semibold">Confirm your email first</div>
+          <div class="text-break">
+            We sent a confirmation link to {{ email }}. Open it, then sign in.
+          </div>
+
+          @if (resendState() === 'sent') {
+            <div class="mt-2 fw-semibold">
+              <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>
+              A new link is on its way.
+            </div>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-link btn-sm p-0 mt-2"
+              [disabled]="resendState() === 'sending'"
+              (click)="resendConfirmation()"
+            >
+              @if (resendState() === 'sending') {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              Send the email again
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <!-- A remembered user's email is already known and shown above, so only the password is asked. -->
+    @if (!remembered()) {
+      <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <div class="input-icon" [class.is-invalid]="controlError(form.controls.email, 'Email')">
+          <i class="bi bi-envelope input-icon__icon" aria-hidden="true"></i>
+          <input
+            id="email"
+            type="email"
+            class="form-control"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="you@example.com"
+            [class.is-invalid]="controlError(form.controls.email, 'Email')"
+          />
+        </div>
+        @if (controlError(form.controls.email, 'Email'); as error) {
+          <div class="invalid-feedback">{{ error }}</div>
+        }
+      </div>
+    }
+
+    <div class="mb-4">
+      <label for="password" class="form-label">Password</label>
+      <div class="input-icon input-icon--action" [class.is-invalid]="controlError(form.controls.password, 'Password')">
+        <i class="bi bi-lock input-icon__icon" aria-hidden="true"></i>
+        <input
+          id="password"
+          class="form-control"
+          formControlName="password"
+          autocomplete="current-password"
+          [type]="passwordVisible() ? 'text' : 'password'"
+          [class.is-invalid]="controlError(form.controls.password, 'Password')"
+        />
+        <button
+          type="button"
+          class="input-icon__action"
+          [attr.aria-label]="passwordVisible() ? 'Hide password' : 'Show password'"
+          [attr.aria-pressed]="passwordVisible()"
+          (click)="passwordVisible.set(!passwordVisible())"
+        >
+          <i class="bi" [class.bi-eye]="!passwordVisible()" [class.bi-eye-slash]="passwordVisible()" aria-hidden="true"></i>
+        </button>
+      </div>
+      @if (controlError(form.controls.password, 'Password'); as error) {
+        <div class="invalid-feedback">{{ error }}</div>
+      }
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg w-100" [disabled]="submitting()">
+      @if (submitting()) {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+      }
+      Sign in
+    </button>
+  </form>
+
+  <div class="demo-hint mt-4">
+    <div class="small min-w-0">
+      <div class="fw-semibold">Just exploring?</div>
+      <div class="text-secondary text-break">{{ demo.email }} · {{ demo.password }}</div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="submitting()" (click)="useDemoAccount()">
+      Use demo account
+    </button>
+  </div>
+
+  <p class="text-center text-secondary small mt-4 mb-0">
+    New here? <a routerLink="/register">Create an account</a>
+  </p>
+</app-auth-layout>
