@@ -4,6 +4,7 @@ obj/
 *.user
 .vs/
 TestResults/
+logs/
 
 # Node / Angular
 node_modules/

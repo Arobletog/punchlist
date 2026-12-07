@@ -1,4 +1,5 @@
 using Scalar.AspNetCore;
+using Serilog;
 using TaskManager.Api;
 using TaskManager.Application;
 using TaskManager.Infrastructure;
@@ -6,6 +7,11 @@ using TaskManager.Infrastructure.Persistence;
 using TaskManager.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Serilog replaces the built-in logging providers. Levels and sinks come from the "Serilog" settings section.
+builder.Services.AddSerilog((services, logger) => logger
+    .ReadFrom.Configuration(builder.Configuration)
+    .ReadFrom.Services(services));
 
 // Composition root: the only place where all layers are wired together.
 builder.Services
@@ -17,6 +23,9 @@ var app = builder.Build();
 
 // First, so that everything after it (logging, the activity log) sees the real client address.
 app.UseForwardedHeaders();
+
+// One summary line per request. Outside the exception handler, so it records the status the client really got.
+app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
 // Gives the responses that never reach a controller (401, 403, unknown routes) the same problem body.

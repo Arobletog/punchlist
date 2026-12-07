@@ -60,8 +60,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Email:Host", "smtp.invalid");
 
         // Keep the test output to the test results: only real errors from the hosted API are shown.
-        builder.UseSetting("Logging:LogLevel:Default", "Error");
-        builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Error");
+        builder.UseSetting("Serilog:MinimumLevel:Default", "Error");
+        builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.AspNetCore", "Error");
+        builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Error");
 
         builder.ConfigureTestServices(services =>
         {
